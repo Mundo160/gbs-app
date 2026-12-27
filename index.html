@@ -97,6 +97,9 @@ const card=(h,b)=>`<div class="card"><h2>${h}</h2>${b}</div>`;
 const now=new Date(),today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
 // ?d=date comes from tapping a reminder
 const asked=new URLSearchParams(location.search).get("d"),fromPush=PLAN.some(e=>e[0]==asked),shown=fromPush?asked:today;
+// only the current book is listed; a prayer day belongs to the book that follows it
+const bookOf=e=>(PLAN.slice(PLAN.indexOf(e)).find(x=>x[1])||[])[2];
+const bookNow=(PLAN.find(x=>x[0]>=today&&x[1])||PLAN.filter(x=>x[1]).pop())[2];
 function pushText(e){const d=DAY[e[0]]||["","","",""];return e[1]?[`Somo la leo: ${BOOKS[e[2]][1]} ${e[1]}. ${d[3]}`,`Today's reading: ${BOOKS[e[2]][0]} ${e[1]}. ${d[2]}`]:["Leo ni siku ya maombi.","Today is prayer day."]}
 function draw(){
  const t=T[lang],L=lang=="en"?1:3;
@@ -105,7 +108,7 @@ function draw(){
  const entry=PLAN.find(e=>e[0]==shown);
  const views=[
   ()=>{const d=entry&&DAY[shown];return (fromPush?card(t.pushed,pushText(entry).map(x=>`<p>${x}</p>`).join("")):"")+card(shown==today?t.read:t.readDay,`<p><b>${entry?label(entry):t.none}</b></p><p>${date(shown)}</p>`)+(d?card(t.key,`<p><b>${lang=="en"?`"${d[1]}"<br>${BOOKS[entry[2]]&&BOOKS[entry[2]][0]} ${d[0]} (KJV)`:`${BOOKS[entry[2]]&&BOOKS[entry[2]][1]} ${d[0]}. Soma mstari huu katika Biblia yako.`}</b></p>`)+card(t.msg,`<p>${d[lang=="en"?2:3]}</p>`):entry?card(t.pray,`<p>${t.prayText}</p>`):"")+card(t.remind,`<p>${t.remText}</p><button class="opt" id="rem">${t.remBtn}</button><p id="remres"></p>`)},
-  ()=>card(t.plan,PLAN.map(e=>`<label class="day ${e[0]==today?"now":""}"><input type="checkbox" data-c="${e[0]}" ${done[e[0]]?"checked":""}> ${date(e[0])}: ${label(e)}</label>`).join("")),
+  ()=>card(`${t.plan}: ${BOOKS[bookNow][lang=="en"?0:1]}`,PLAN.filter(e=>bookOf(e)==bookNow).map(e=>`<label class="day ${e[0]==today?"now":""}"><input type="checkbox" data-c="${e[0]}" ${done[e[0]]?"checked":""}> ${date(e[0])}: ${label(e)}</label>`).join("")),
   ()=>`<p><b>${t.lessonsTitle}</b></p>`+[...LESSONS].sort((a,b)=>a[0]-b[0]).map(l=>card(`${t.book} ${l[0]}`,`<p><b>${l[L]}</b></p><p>${l[L+1]}</p><p><i>${lang=="en"?`"${MORE[l[0]][1]}" Jeremiah ${MORE[l[0]][0]} (KJV)`:`Soma: Yeremia ${MORE[l[0]][0]}`}</i></p><details><summary>${t.more}</summary><p>${MORE[l[0]][lang=="en"?2:3]}</p></details><p class="note">${t.by}</p>`)).join(""),
   ()=>QUIZ.map((q,n)=>card(`${t.tabs[3]} ${n+1}`,`<p><b>${q[lang=="en"?0:1]}</b></p>`+q[2].map((o,i)=>`<button class="opt" data-q="${n}" data-a="${i}">${o}</button>`).join("")+`<p id="res${n}"></p>`)).join(""),
   ()=>card(t.share,`<p>${t.shareText}</p><textarea id="msg" rows="4" style="width:100%;font:inherit" placeholder="${t.ph}"></textarea><button class="opt" id="wa">${t.send}</button>`),
