@@ -83,11 +83,11 @@ const ABOUT={
 en:["About GBS","GBS is short for Graedy Bible Study. It is a Bible reading programme for all Christians.","Our foundation","\"Let the word of Christ dwell in you richly\" (Colossians 3:16a)","Our motto","Jifunze kwa kuandika (Learn by writing)","It encourages each Christian to make a personal habit of writing down what God reveals to them as they study."],
 sw:["Kuhusu GBS","GBS ni kifupi cha Graedy Bible Study. Ni programu ya usomaji wa Biblia kwa Wakristo wote.","Msingi wetu","\"Neno la Kristo na likae kwa wingi ndani yenu\" (Wakolosai 3:16a)","Kauli mbiu","Jifunze kwa kuandika","Inalenga kuhimiza Wakristo kuwa na tabia binafsi ya kuandika kile Mungu anawafunulia wakati wa kujifunza."]};
 const T={
-en:{other:"Kiswahili",prayFor:"Pray for",pushed:"Reminder message",readDay:"Reading for this day",remind:"Daily reminder",remText:"Get a pop-up with the day's chapter. On iPhone, first add this app to your Home Screen and open it from there.",remBtn:"Allow reminders",remOk:"Done. Reminders are allowed on this phone.",remBlocked:"Not allowed. You can allow notifications in your browser settings.",remNo:"Reminders are not available here yet. On iPhone, add the app to your Home Screen first.",more:"Read the explanation",lessonsTitle:"Lessons from previous discussions",by:"From a GBS participant",key:"Key verse",msg:"Central message",none:"No reading set for today",prayText:"Pray over what you have read this week, for one another and for your families.",tabs:["Today","Plan","Lessons","Quiz","Share","About"],note:"Test version.",
+en:{other:"Kiswahili",prayFor:"Pray for",pushed:"Reminder message",readDay:"Reading for this day",remind:"Daily reminder",remText:"Get a pop-up with the day's chapter. On iPhone, first add this app to your Home Screen and open it from there.",remBtn:"Allow reminders",remOk:"Done. Reminders are allowed on this phone.",remBlocked:"Not allowed. You can allow notifications in your browser settings.",remNo:"Reminders are not available here yet. On iPhone, add the app to your Home Screen first.",more:"Read the explanation",lessonsTitle:"Lessons from previous discussions",by:"From a GBS participant",key:"Key verse",msg:"Central message",none:"No reading set for today",prayText:"Pray over what you have read this week, for one another and for your families.",tabs:["Today","Plan","Lessons","Quiz","Reflect","About"],note:"Test version.",
 word:"Word of the day",verse:'"And ye shall seek me, and find me, when ye shall search for me with all your heart." Jeremiah 29:13 (KJV)',thought:"Seek God with your whole heart today, not only in a hurry.",
 read:"Today's reading",book:"Jeremiah",pray:"Prayer day",plan:"Reading timetable",good:"Correct!",bad:"Try again.",
 share:"Questions and testimonies",shareText:"In the full app, members will post here. For now, write it and send it to the GBS WhatsApp group.",ph:"Write your question or testimony...",send:"Send on WhatsApp"},
-sw:{other:"English",prayFor:"Omba kwa ajili ya",pushed:"Ujumbe wa kikumbusho",readDay:"Somo la siku hiyo",remind:"Kikumbusho cha kila siku",remText:"Pata ujumbe wa sura ya siku. Kwenye iPhone, kwanza weka app kwenye Home Screen kisha uifungue kutoka hapo.",remBtn:"Ruhusu vikumbusho",remOk:"Tayari. Vikumbusho vimeruhusiwa kwenye simu hii.",remBlocked:"Haijaruhusiwa. Unaweza kuruhusu kwenye mipangilio ya browser.",remNo:"Vikumbusho havipatikani hapa bado. Kwenye iPhone, weka app kwenye Home Screen kwanza.",more:"Soma maelezo",lessonsTitle:"Masomo kutoka mijadala iliyopita",by:"Kutoka kwa mshiriki wa GBS",key:"Mstari mkuu",msg:"Ujumbe mkuu",none:"Hakuna somo leo",prayText:"Ombea uliyosoma wiki hii, mwombeane na kuombea familia zenu.",tabs:["Leo","Ratiba","Masomo","Maswali","Shiriki","Kuhusu"],note:"Toleo la majaribio.",
+sw:{other:"English",prayFor:"Omba kwa ajili ya",pushed:"Ujumbe wa kikumbusho",readDay:"Somo la siku hiyo",remind:"Kikumbusho cha kila siku",remText:"Pata ujumbe wa sura ya siku. Kwenye iPhone, kwanza weka app kwenye Home Screen kisha uifungue kutoka hapo.",remBtn:"Ruhusu vikumbusho",remOk:"Tayari. Vikumbusho vimeruhusiwa kwenye simu hii.",remBlocked:"Haijaruhusiwa. Unaweza kuruhusu kwenye mipangilio ya browser.",remNo:"Vikumbusho havipatikani hapa bado. Kwenye iPhone, weka app kwenye Home Screen kwanza.",more:"Soma maelezo",lessonsTitle:"Masomo kutoka mijadala iliyopita",by:"Kutoka kwa mshiriki wa GBS",key:"Mstari mkuu",msg:"Ujumbe mkuu",none:"Hakuna somo leo",prayText:"Ombea uliyosoma wiki hii, mwombeane na kuombea familia zenu.",tabs:["Leo","Ratiba","Masomo","Maswali","Tafakari","Kuhusu"],note:"Toleo la majaribio.",
 word:"Neno la siku",verse:"Yeremia 29:13. Soma mstari huu katika Biblia yako.",thought:"Leo mtafute Mungu kwa moyo wako wote, si kwa haraka tu.",
 read:"Somo la leo",book:"Yeremia",pray:"Siku ya maombi",plan:"Ratiba ya kusoma",good:"Sahihi!",bad:"Jaribu tena.",
 share:"Maswali na shuhuda",shareText:"Katika app kamili, wanachama wataandika hapa. Kwa sasa, andika kisha utume kwenye kikundi cha WhatsApp cha GBS.",ph:"Andika swali au ushuhuda wako...",send:"Tuma kwa WhatsApp"}};
@@ -121,12 +121,13 @@ function draw(){
   ()=>card(`${t.plan}: ${BOOKS[bookNow][lang=="en"?0:1]}`,PLAN.filter(e=>bookOf(e)==bookNow).map(e=>`<label class="day ${e[0]==today?"now":""}"><input type="checkbox" data-c="${e[0]}" ${done[e[0]]?"checked":""}> ${date(e[0])}: ${label(e)}</label>`).join("")),
   ()=>`<p><b>${t.lessonsTitle}</b></p>`+[...LESSONS].sort((a,b)=>a[0]-b[0]).map(l=>card(`${t.book} ${l[0]}`,`<p><b>${l[L]}</b></p><p>${l[L+1]}</p><p><i>${lang=="en"?`"${MORE[l[0]][1]}" Jeremiah ${MORE[l[0]][0]} (KJV)`:`Soma: Yeremia ${MORE[l[0]][0]}`}</i></p><details><summary>${t.more}</summary><p>${MORE[l[0]][lang=="en"?2:3]}</p></details><p class="note">${t.by}</p>`)).join(""),
   ()=>QUIZ.map((q,n)=>card(`${t.tabs[3]} ${n+1}`,`<p><b>${q[lang=="en"?0:1]}</b></p>`+q[2].map((o,i)=>`<button class="opt" data-q="${n}" data-a="${i}">${o}</button>`).join("")+`<p id="res${n}"></p>`)).join(""),
-  ()=>card(t.share,`<p>${t.shareText}</p><textarea id="msg" rows="4" style="width:100%;font:inherit" placeholder="${t.ph}"></textarea><button class="opt" id="wa">${t.send}</button>`),
+  ()=>`<div id="med"></div>`,
   ()=>{const a=ABOUT[lang];return card(a[0],`<p><b>Graedy Bible Study (GBS)</b></p><p>${a[1]}</p>`)+card(a[2],`<p><i>${a[3]}</i></p>`)+card(a[4],`<p><b>${a[5]}</b></p><p>${a[6]}</p>`)},
  ];
  $("lang").textContent=t.other;
  document.documentElement.lang=lang;
  $("main").innerHTML=`<p class="note">${t.note}</p>`+views[tab]();
+ if(tab==4&&window.gbsMed)gbsMed(lang);
  $("nav").innerHTML=t.tabs.map((n,i)=>`<button data-t="${i}" class="${i==tab?"on":""}">${n}</button>`).join("");
 }
 document.addEventListener("click",e=>{
@@ -147,5 +148,6 @@ draw();
 // reload when the app is reopened after 10 minutes, so updates appear
 let away=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>600000)location.replace(location.pathname+"?r="+Date.now())});
 </script>
+<script type="module" src="meditations.js"></script>
 </body>
 </html>

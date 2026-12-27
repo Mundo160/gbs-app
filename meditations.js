@@ -1,0 +1,153 @@
+// Meditations tab: members post and comment; the moderator can delete. Access is enforced by the Firestore rules.
+const V = "https://www.gstatic.com/firebasejs/12.4.0/";
+const CONFIG = {
+  apiKey: "AIzaSyBkJY-AVwPCG9LgIF9gD0c65e4iYirQQ8c",
+  authDomain: "gbs-app-4551d.firebaseapp.com",
+  projectId: "gbs-app-4551d",
+  storageBucket: "gbs-app-4551d.firebasestorage.app",
+  messagingSenderId: "117250272388",
+  appId: "1:117250272388:web:1885d966ad2a1e9d7526d1"
+};
+
+const T = {
+  en: { title: "Share your meditation", name: "Your name", ph: "What has God shown you in today's reading?", post: "Post", wa: "Also send on WhatsApp",
+    code: "Enter the GBS group code to read and write", join: "Join", badCode: "That code is not correct.", loading: "Loading...",
+    none: "No meditations yet. Be the first.", comments: "Comments", comment: "Write a comment...", send: "Send", del: "Delete", report: "Report",
+    reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
+    out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
+    fail: "That did not work. Check your internet and try again.", care: "Please do not share other people's private matters." },
+  sw: { title: "Shiriki tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
+    code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
+    none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti",
+    reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Haiwezi kurudishwa.", mod: "Ingia kama msimamizi",
+    out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
+    fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Tafadhali usishiriki mambo binafsi ya watu wengine." }
+};
+
+let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, note = "", mod = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = { get: k => { try { return localStorage.getItem(k) || "" } catch (e) { return "" } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
+const isMod = () => mod;
+const when = at => at ? at.toDate().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "";
+
+let started;
+function start() {
+  return started ||= (async () => {
+    const [app, a, f] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-auth.js"), import(V + "firebase-firestore-lite.js")]);
+    A = a; F = f;
+    const fb = app.initializeApp(CONFIG);
+    auth = A.getAuth(fb); db = F.getFirestore(fb);
+    await auth.authStateReady();
+    if (!auth.currentUser) await A.signInAnonymously(auth);
+  })().catch(e => { started = null; throw e });
+}
+
+async function load() {
+  await start();
+  // the rules let only the moderator read reports, so no email address is needed in this file
+  mod = false; reported = new Set();
+  if (auth.currentUser.providerData.length) {
+    try { reported = new Set((await F.getDocs(F.collection(db, "reports"))).docs.map(d => d.data().post)); mod = true }
+    catch (e) { if (e.code !== "permission-denied") throw e }
+  }
+  const member = mod || (await F.getDoc(F.doc(db, "members", auth.currentUser.uid))).exists();
+  if (!member) { state = "join"; return }
+  const snap = await F.getDocs(F.query(F.collection(db, "posts"), F.orderBy("at", "desc"), F.limit(50)));
+  posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  await Promise.all(Object.keys(open).map(loadComments));
+  state = "list";
+}
+async function loadComments(id) {
+  const snap = await F.getDocs(F.query(F.collection(db, "posts", id, "comments"), F.orderBy("at", "asc"), F.limit(100)));
+  open[id] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+function entry(x, key) {
+  const mine = x.uid === auth.currentUser.uid;
+  return `<p><b>${esc(x.name)}</b> <small>${when(x.at)}</small>${reported.has(key) ? ` <small style="color:#c8141b">&#9873; ${T[lang].reported}</small>` : ""}</p>
+  <p style="white-space:pre-wrap">${esc(x.text)}</p>
+  <p>${mine || isMod() ? `<button data-m="del" data-k="${key}" class="link">${T[lang].del}</button>` : ""}${mine ? "" : `<button data-m="report" data-k="${key}" class="link">${T[lang].report}</button>`}</p>`;
+}
+
+function render() {
+  const box = document.getElementById("med");
+  if (!box) return;
+  const t = T[lang];
+  const card = (h, b) => `<div class="card"><h2>${h}</h2>${b}</div>`;
+  const field = 'style="width:100%;font:inherit;padding:8px;margin-bottom:6px;border:1px solid #ccd;border-radius:8px"';
+  let html = "<style>#med .link{border:0;background:none;color:#a50f15;padding:4px 12px 4px 0;font-weight:600}</style>";
+  if (note) html += `<div class="card"><p>${esc(note)}</p></div>`;
+  if (state === "loading") html += card(t.title, `<p>${t.loading}</p>`);
+  if (state === "join") html += card(t.title, `<p>${t.code}</p><input id="code" ${field} autocomplete="off"><button class="opt" data-m="join">${t.join}</button>`);
+  if (state === "list") {
+    html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
+      <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
+      <button class="opt" data-m="post">${t.post}</button><button class="opt" id="wa">${t.wa}</button><p><small>${t.care}</small></p>`);
+    html += posts.length ? posts.map(p => `<div class="card">${entry(p, p.id)}
+      ${open[p.id] ? open[p.id].map(c => `<div style="border-top:1px solid #eee;margin-left:12px">${entry(c, p.id + "/" + c.id)}</div>`).join("") +
+        `<textarea id="c-${p.id}" ${field} rows="2" maxlength="1000" placeholder="${t.comment}"></textarea><button class="opt" data-m="comment" data-k="${p.id}">${t.send}</button>`
+        : `<button data-m="open" data-k="${p.id}" class="link">&#128172; ${t.comments}</button>`}</div>`).join("") : `<p class="note">${t.none}</p>`;
+  }
+  if (auth && state !== "loading") html += `<button data-m="${isMod() ? "out" : "mod"}" class="link">${isMod() ? t.out : t.mod}</button>`;
+  box.innerHTML = html;
+}
+
+async function run(job) {
+  note = "";
+  try { await job() } catch (e) { console.error(e); note = T[lang].fail; if (state === "loading") state = "error" }
+  render();
+}
+const refresh = () => run(load);
+
+window.gbsMed = l => { lang = l; render(); if (state !== "list" && state !== "join") { state = "loading"; render() } refresh() };
+
+const nameNow = () => { const n = document.getElementById("who").value.trim(); if (n) store.set("gbs-name", n); return n };
+const ref = key => { const [p, c] = key.split("/"); return c ? F.doc(db, "posts", p, "comments", c) : F.doc(db, "posts", p) };
+
+document.addEventListener("input", e => { if (e.target.id === "msg") store.set("gbs-draft", e.target.value) });
+document.addEventListener("click", async e => {
+  const m = e.target.dataset?.m, k = e.target.dataset?.k, t = T[lang];
+  if (!m || !e.target.closest("#med")) return;
+  const uid = () => auth.currentUser.uid;
+  if (m === "mod") {
+    // the popup must open straight from the tap, so nothing is awaited before it
+    return run(async () => {
+      await A.signInWithPopup(auth, new A.GoogleAuthProvider());
+      state = "loading"; open = {}; await load();
+      if (!mod) { await A.signOut(auth); await A.signInAnonymously(auth); await load(); note = t.notMod }
+    });
+  }
+  e.target.disabled = true;
+  await run(async () => {
+    if (m === "join") {
+      const code = document.getElementById("code").value.trim().toLowerCase();
+      try { await F.setDoc(F.doc(db, "members", uid()), { code }) } catch (x) { if (x.code === "permission-denied") { note = t.badCode; return } throw x }
+      await load();
+    } else if (m === "post") {
+      const name = nameNow(), text = document.getElementById("msg").value.trim();
+      if (!name || !text) { note = t.need; return }
+      await F.addDoc(F.collection(db, "posts"), { name, text, uid: uid(), at: F.serverTimestamp() });
+      store.set("gbs-draft", "");
+      await load();
+    } else if (m === "open") {
+      await loadComments(k);
+    } else if (m === "comment") {
+      const name = nameNow(), text = document.getElementById("c-" + k).value.trim();
+      if (!name || !text) { note = t.need; return }
+      await F.addDoc(F.collection(db, "posts", k, "comments"), { name, text, uid: uid(), at: F.serverTimestamp() });
+      await loadComments(k);
+    } else if (m === "del") {
+      if (!confirm(t.sure)) return;
+      const [p, c] = k.split("/");
+      if (!c && isMod()) { await loadComments(p); for (const x of open[p]) await F.deleteDoc(ref(p + "/" + x.id)) }
+      await F.deleteDoc(ref(k));
+      if (!c) delete open[p];
+      await load();
+    } else if (m === "report") {
+      await F.addDoc(F.collection(db, "reports"), { post: k, uid: uid(), at: F.serverTimestamp() });
+      note = t.thanks;
+    } else if (m === "out") {
+      await A.signOut(auth); await A.signInAnonymously(auth); open = {}; state = "loading"; await load();
+    }
+  });
+});
