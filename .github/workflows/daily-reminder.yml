@@ -3,6 +3,8 @@ name: Daily reading reminder
 on:
   schedule:
     - cron: "53 2 * * *"   # 02:53 UTC = 05:53 Tanzania time
+    - cron: "53 9 * * *"   # 12:53 Tanzania time
+    - cron: "53 15 * * *"  # 18:53 Tanzania time
   workflow_dispatch:        # the "Run workflow" button, for testing
 
 permissions:
@@ -41,7 +43,13 @@ jobs:
           else:
               sw = "Leo ni siku ya maombi."
               en = "Today is prayer day."
-          text = sw + "\n" + en
+          if now.hour < 11:
+              hello = "Habari za asubuhi. / Good morning."
+          elif now.hour < 17:
+              hello = "Mchana: bado una nafasi ya kusoma. / Midday: there is still time to read."
+          else:
+              hello = "Jioni: kama hujasoma, soma sasa. / Evening: if you have not read, read now."
+          text = hello + "\n" + sw + "\n" + en
           print(text)
 
           if os.environ.get("DRY"):
