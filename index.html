@@ -37,6 +37,9 @@ nav button.on{color:#a50f15;font-weight:700;border-top:3px solid #c8141b}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .chips button{border:1px solid #c8141b;background:#fff;color:#a50f15;border-radius:16px;padding:6px 12px;font-weight:600}
 .chips button.sel{background:#c8141b;color:#fff}
+#refresh:active,#refresh.spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#1f2430;color:#fff;padding:10px 18px;border-radius:20px;font-weight:600;z-index:20;white-space:nowrap}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="GBS_logo.jpg">
@@ -132,7 +135,7 @@ function draw(){
 }
 document.addEventListener("click",e=>{
  const d=e.target.dataset||{};
- if(e.target.id=="refresh"){location.replace(location.pathname+"?r="+Date.now())}
+ if(e.target.id=="refresh"){e.target.classList.add("spin");setTimeout(fresh,500)}
  else if(e.target.id=="lang"){lang=lang=="en"?"sw":"en";draw()}
  else if(d.t){tab=+d.t;draw()}
  else if(d.gb){gbook=d.gb;draw()}
@@ -147,8 +150,19 @@ document.addEventListener("change",e=>{
  if(e.target.dataset.c){done[e.target.dataset.c]=e.target.checked;try{localStorage.setItem("gbs-jer",JSON.stringify(done))}catch(x){}}
 });
 draw();
-// reload when the app is reopened after 10 minutes, so updates appear
-let away=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>600000)location.replace(location.pathname+"?r="+Date.now())});
+// refresh: keep the same tab and language, show that it happened, and pick up new versions by itself
+const fresh=()=>{try{sessionStorage.setItem("gbs-back",JSON.stringify({tab,lang,gbook}))}catch(x){}location.replace(location.pathname+"?r="+Date.now())};
+function toast(m){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2500)}
+async function checkNew(){
+ try{const res=await fetch(location.pathname+"?c="+Date.now(),{method:"HEAD",cache:"no-store"});
+  const server=Date.parse(res.headers.get("last-modified")),mine=Date.parse(document.lastModified);
+  const busy=/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName);
+  if(res.ok&&server-mine>5000&&!busy&&sessionStorage.getItem("gbs-ver")!=String(server)){sessionStorage.setItem("gbs-ver",String(server));fresh()}
+ }catch(x){}
+}
+try{const b=JSON.parse(sessionStorage.getItem("gbs-back"));if(b){sessionStorage.removeItem("gbs-back");({tab,lang,gbook}=b);draw();toast(lang=="en"?"\u2713 Updated":"\u2713 Imesasishwa")}}catch(x){}
+checkNew();
+let away=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>600000)fresh();else checkNew()});
 </script>
 <script type="module" src="meditations.js"></script>
 </body>
