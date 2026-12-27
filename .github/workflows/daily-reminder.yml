@@ -1,0 +1,73 @@
+name: Daily reading reminder
+
+on:
+  schedule:
+    - cron: "53 2 * * *"   # 02:53 UTC = 05:53 Tanzania time
+  workflow_dispatch:        # the "Run workflow" button, for testing
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send today's reminder
+        env:
+          KEY: ${{ secrets.ONESIGNAL_API_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import datetime, json, os, re, sys, urllib.request
+
+          APP_ID = "684a70b6-97e0-49b6-84ce-8f5cc3be5d9e"
+          html = open("index.html", encoding="utf-8").read()
+          plan = json.loads(re.search(r"const PLAN=(\[.*?\]);", html, re.S).group(1))
+          days = json.loads(re.search(r"const DAY=(\{.*\});", html).group(1))
+
+          now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)
+          key = now.strftime("%m-%d")
+          entry = next((e for e in plan if e[0] == key), None)
+          if now.year != 2026 or entry is None:
+              print("No reading for today. Nothing sent.")
+              sys.exit(0)
+
+          if entry[1]:
+              msg = days.get(key, ["", "", "", ""])
+              sw = f"Somo la leo: Yeremia {entry[1]}. {msg[3]}".strip()
+              en = f"Today's reading: Jeremiah {entry[1]}. {msg[2]}".strip()
+          else:
+              sw = "Leo ni siku ya maombi."
+              en = "Today is prayer day."
+          text = sw + "\n" + en
+          print(text)
+
+          if os.environ.get("DRY"):
+              sys.exit(0)
+          if not os.environ.get("KEY"):
+              sys.exit("The secret ONESIGNAL_API_KEY is missing.")
+
+          for segment in ("Total Subscriptions", "Subscribed Users"):
+              body = {
+                  "app_id": APP_ID,
+                  "target_channel": "push",
+                  "included_segments": [segment],
+                  "headings": {"en": "Graedy Bible Study"},
+                  "contents": {"en": text},
+                  "url": "https://mundo160.github.io/gbs-app/",
+              }
+              request = urllib.request.Request(
+                  "https://api.onesignal.com/notifications",
+                  data=json.dumps(body).encode(),
+                  headers={"Authorization": "Key " + os.environ["KEY"].strip(),
+                           "Content-Type": "application/json"},
+              )
+              try:
+                  reply = json.load(urllib.request.urlopen(request, timeout=30))
+              except urllib.error.HTTPError as error:
+                  reply = {"errors": f"{error.code} {error.read().decode()}"}
+              print(segment, reply)
+              if reply.get("id"):
+                  sys.exit(0)
+          sys.exit("The reminder was not sent. See the messages above.")
+          EOF
