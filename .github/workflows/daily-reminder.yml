@@ -25,17 +25,19 @@ jobs:
           plan = json.loads(re.search(r"const PLAN=(\[.*?\]);", html, re.S).group(1))
           days = json.loads(re.search(r"const DAY=(\{.*\});", html).group(1))
 
+          books = json.loads(re.search(r"const BOOKS=(\{.*\});", html).group(1))
+
           now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)
-          key = now.strftime("%m-%d")
+          key = now.strftime("%Y-%m-%d")
           entry = next((e for e in plan if e[0] == key), None)
-          if now.year != 2026 or entry is None:
+          if entry is None:
               print("No reading for today. Nothing sent.")
               sys.exit(0)
 
           if entry[1]:
               msg = days.get(key, ["", "", "", ""])
-              sw = f"Somo la leo: Yeremia {entry[1]}. {msg[3]}".strip()
-              en = f"Today's reading: Jeremiah {entry[1]}. {msg[2]}".strip()
+              sw = f"Somo la leo: {books[entry[2]][1]} {entry[1]}. {msg[3]}".strip()
+              en = f"Today's reading: {books[entry[2]][0]} {entry[1]}. {msg[2]}".strip()
           else:
               sw = "Leo ni siku ya maombi."
               en = "Today is prayer day."
@@ -64,7 +66,7 @@ jobs:
                   **target,
                   "headings": {"en": "Graedy Bible Study"},
                   "contents": {"en": text},
-                  "url": "https://mundo160.github.io/gbs-app/",
+                  "url": "https://mundo160.github.io/gbs-app/?d=" + key,
               }
               request = urllib.request.Request(
                   "https://api.onesignal.com/notifications",
