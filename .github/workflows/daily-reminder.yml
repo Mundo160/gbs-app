@@ -47,11 +47,21 @@ jobs:
           if not os.environ.get("KEY"):
               sys.exit("The secret ONESIGNAL_API_KEY is missing.")
 
-          for segment in ("Total Subscriptions", "Subscribed Users"):
+          def segment(name):
+              return {"included_segments": [name]}
+
+          targets = [
+              ("Total Subscriptions", segment("Total Subscriptions")),
+              ("Subscribed Users", segment("Subscribed Users")),
+              ("Active Subscriptions", segment("Active Subscriptions")),
+              ("Everyone who has opened the app", {"filters": [
+                  {"field": "session_count", "relation": ">", "value": "0"}]}),
+          ]
+          for name, target in targets:
               body = {
                   "app_id": APP_ID,
                   "target_channel": "push",
-                  "included_segments": [segment],
+                  **target,
                   "headings": {"en": "Graedy Bible Study"},
                   "contents": {"en": text},
                   "url": "https://mundo160.github.io/gbs-app/",
@@ -66,7 +76,7 @@ jobs:
                   reply = json.load(urllib.request.urlopen(request, timeout=30))
               except urllib.error.HTTPError as error:
                   reply = {"errors": f"{error.code} {error.read().decode()}"}
-              print(segment, reply)
+              print(name, reply)
               if reply.get("id"):
                   sys.exit(0)
           sys.exit("The reminder was not sent. See the messages above.")
