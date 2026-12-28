@@ -21,7 +21,7 @@ label.day{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #eee}
 label.now{background:#fde8e8;font-weight:700}
 #donebox summary{padding:14px 0 6px;font-weight:600;cursor:pointer}#donebox label.day{color:#777;font-weight:400}
 button.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:10px;border:1px solid #ccd;border-radius:8px;background:#fff;font-size:15px;color:inherit}
-button.right{background:#d8f1dc}button.wrong{background:#f8d9d6}
+button.right{background:#d8f1dc}button.wrong{background:#f8d9d6}button.opt:disabled{color:#222;cursor:default}.big{font-size:34px;font-weight:700;color:#a50f15;margin:6px 0}
 nav{position:fixed;bottom:0;left:0;right:0;max-width:430px;margin:auto;display:flex;background:#fff;border-top:1px solid #ddd}
 nav button{flex:1;border:0;background:none;padding:14px 2px;font-size:12px;color:#666}
 nav button.on{color:#a50f15;font-weight:700;border-top:3px solid #c8141b}
@@ -99,7 +99,7 @@ sw:{other:"English",prayFor:"Omba kwa ajili ya",pushed:"Ujumbe wa kikumbusho",re
 word:"Neno la siku",verse:"Yeremia 29:13. Soma mstari huu katika Biblia yako.",thought:"Leo mtafute Mungu kwa moyo wako wote, si kwa haraka tu.",
 read:"Somo la leo",book:"Yeremia",pray:"Siku ya maombi",plan:"Ratiba ya kusoma",good:"Sahihi!",bad:"Jaribu tena.",
 share:"Maswali na shuhuda",shareText:"Katika app kamili, wanachama wataandika hapa. Kwa sasa, andika kisha utume kwenye kikundi cha WhatsApp cha GBS.",ph:"Andika swali au ushuhuda wako...",send:"Tuma kwa WhatsApp"}};
-let lang="en",tab=0,done={},showDone=false;
+let lang="en",tab=0,done={},showDone=false,picked={};
 try{done=JSON.parse(localStorage.getItem("gbs-jer"))||{}}catch(e){}
 const $=id=>document.getElementById(id);
 const card=(h,b)=>`<div class="card"><h2>${h}</h2>${b}</div>`;
@@ -138,7 +138,10 @@ function draw(){
     return `<p><b>${w("Lessons from our groups","Masomo kutoka vikundi vyetu")}</b></p><p class="note">${w("Summarised from GBS WhatsApp discussions. Tap a book to see its lessons.","Muhtasari wa mijadala ya WhatsApp ya GBS. Bonyeza kitabu kuona masomo yake.")}</p><h3 class="tes">${w("Old Testament","Agano la Kale")}</h3>${grid(GBOOKS.slice(0,nt))}<h3 class="tes">${w("New Testament","Agano Jipya")}</h3>${grid(GBOOKS.slice(nt))}`}
    return `<button class="back" data-gb="">‹ ${w("All books","Vitabu vyote")}</button><h2 class="bk">${n}</h2><p class="note">${w("Tap a chapter.","Bonyeza sura.")}</p>`+
    GROUPS.filter(g=>g.b==gbook).map(g=>g.m?`<details class="gl"><summary><span class="num">${g.c}</span><b>${g.t[s]}</b></summary><div class="in"><h3>${w("The verses","Mistari")}</h3>${lang=="en"?g.pv.map(v=>`<p class="verse"><sup>${v[0]}</sup> ${v[1]}</p>`).join(""):""}<p><b>${n} ${g.pr}</b>${lang=="en"?" (KJV)":""}</p>${lang=="en"?"":wpLinks(g.b.toLowerCase(),g.pr.split(":")[0])}<h3>${w("What does it mean?","Maana yake ni nini?")}</h3><p>${g.m[s]}</p><h3>${w("Spiritual lessons","Mafunzo ya kiroho")}</h3><ol>${g.p.map(x=>`<li>${x[s]}</li>`).join("")}</ol></div></details>`:`<details class="gl"><summary><span class="num">${g.c}</span><b>${g.t[s]}</b></summary><div class="in"><h3>${gbook=="JER"&&g.c=="31"?w("A question from the group","Swali kutoka kikundini"):w("Main lesson","Funzo kuu")}</h3><p>${g.l[s]}</p><h3>${w("What was shared","Tulichoshirikishana")}</h3><ul>${g.s.map(x=>`<li>${x[s]}</li>`).join("")}</ul><h3>${w("Verse","Mstari")}</h3><p class="verse">${w(`"${g.v}" ${n} ${g.r} (KJV)`,swVerse(g.b.toLowerCase(),g.r,n))}</p>${lang=="en"?"":wpLinks(g.b.toLowerCase(),g.c)}</div></details>`).join("")},
-  ()=>QUIZ.map((q,n)=>card(`${t.tabs[3]} ${n+1}`,`<p><b>${q[lang=="en"?0:1]}</b></p>`+q[2].map((o,i)=>`<button class="opt" data-q="${n}" data-a="${i}">${o}</button>`).join("")+`<p id="res${n}"></p>`)).join(""),
+  ()=>{const w=(en,sw)=>lang=="en"?en:sw,L=lang=="en"?0:1,all=QUIZ.every((q,n)=>picked[n]!==undefined),score=QUIZ.filter((q,n)=>picked[n]===q[3]).length,wrong=QUIZ.map((q,n)=>[q,n]).filter(([q,n])=>picked[n]!==q[3]);
+   // each answer is marked once; the score and the right answers appear after the last one
+   return QUIZ.map((q,n)=>{const a=picked[n],done=a!==undefined;return card(`${t.tabs[3]} ${n+1}`,`<p><b>${q[L]}</b></p>`+q[2].map((o,i)=>`<button class="opt ${done&&i===a?(a===q[3]?"right":"wrong"):""} ${all&&i===q[3]?"right":""}" data-q="${n}" data-a="${i}" ${done?"disabled":""}>${done&&i===a?(a===q[3]?"\u2713 ":"\u2717 "):""}${o}</button>`).join("")+(done?`<p><b>${a===q[3]?w("Correct!","Sahihi!"):w("Wrong.","Si sahihi.")}</b></p>`:""))}).join("")+
+    (all?`<div id="score">`+card(w("Your score","Alama zako"),`<p class="big">${score} / ${QUIZ.length}</p>`+(wrong.length?`<p><b>${w("Correct answers","Majibu sahihi")}</b></p>`+wrong.map(([q,n])=>`<p>${n+1}. ${q[L]}<br>\u2713 <b>${q[2][q[3]]}</b></p>`).join(""):`<p>${w("All correct. Well done! \ud83c\udf89","Yote sahihi. Hongera! \ud83c\udf89")}</p>`)+`<button class="opt" id="again">${w("Try again","Jaribu tena")}</button>`)+`</div>`:`<p class="note">${w(`Answered ${Object.keys(picked).length} of ${QUIZ.length}`,`Umejibu ${Object.keys(picked).length} kati ya ${QUIZ.length}`)}</p>`)},
   ()=>`<div id="med"></div>`,
   ()=>{const a=ABOUT[lang];return card(a[0],`<p><b>Graedy Bible Study (GBS)</b></p><p>${a[1]}</p>`)+card(a[2],`<p><i>${a[3]}</i></p>`)+card(a[4],`<p><b>${a[5]}</b></p><p>${a[6]}</p>`)},
  ];
@@ -155,7 +158,8 @@ document.addEventListener("click",e=>{
  else if(d.t){tab=+d.t;draw()}
  else if(d.gb!==undefined){gbook=d.gb;draw();window.scrollTo(0,0)}
  else if(e.target.classList.contains("toreflect")){tab=4;draw();scrollTo(0,0)}
- else if(d.a){const ok=+d.a==QUIZ[d.q][3];e.target.classList.add(ok?"right":"wrong");$("res"+d.q).textContent=ok?T[lang].good:T[lang].bad}
+ else if(d.a){if(picked[d.q]===undefined){picked[d.q]=+d.a;draw();if(QUIZ.every((q,n)=>picked[n]!==undefined))$("score").scrollIntoView({behavior:"smooth"})}}
+ else if(e.target.id=="again"){picked={};draw();window.scrollTo(0,0)}
  else if(e.target.id=="rem"){const t=T[lang],o=window.gbsPush,out=$("remres");
   if(!o||!o.Notifications.isPushSupported()){out.textContent=t.remNo;return}
   o.Notifications.requestPermission().then(()=>{out.textContent=o.Notifications.permission?t.remOk:t.remBlocked})}
