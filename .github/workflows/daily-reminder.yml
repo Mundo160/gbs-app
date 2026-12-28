@@ -1,81 +1,81 @@
 name: Daily reading reminder
 
+# Each run BOOKS the reminders for the next days in OneSignal. OneSignal then sends
+# them at 6:00, 13:00 and 19:00 Tanzania time, so a late or skipped run does not matter.
+
 on:
   schedule:
-    - cron: "53 2 * * *"   # 02:53 UTC = 05:53 Tanzania time
-    - cron: "53 9 * * *"   # 12:53 Tanzania time
-    - cron: "53 15 * * *"  # 18:53 Tanzania time
-  workflow_dispatch:        # the "Run workflow" button, for testing
+    - cron: "17 0 * * *"
+    - cron: "43 7 * * *"
+    - cron: "23 14 * * *"
+  push:
+    branches: [main]
+    paths: ["index.html", ".github/workflows/daily-reminder.yml"]
+  workflow_dispatch:        # the "Run workflow" button
+    inputs:
+      send_now:
+        description: "Also send today's reading NOW to everyone"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+concurrency:
+  group: reminders
 
 jobs:
   send:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Send today's reminder
+      - name: Book the coming reminders
         env:
           KEY: ${{ secrets.ONESIGNAL_API_KEY }}
+          SEND_NOW: ${{ inputs.send_now }}
         run: |
           python3 - <<'EOF'
-          import datetime, json, os, re, sys, urllib.request
+          import datetime, json, os, re, sys, urllib.error, urllib.request, uuid
 
           APP_ID = "684a70b6-97e0-49b6-84ce-8f5cc3be5d9e"
+          DAYS_AHEAD = 5
+          SLOTS = [
+              (6, "Habari za asubuhi. / Good morning."),
+              (13, "Mchana: bado una nafasi ya kusoma. / Midday: there is still time to read."),
+              (19, "Jioni: kama hujasoma, soma sasa. / Evening: if you have not read, read now."),
+          ]
           html = open("index.html", encoding="utf-8").read()
           plan = json.loads(re.search(r"const PLAN=(\[.*?\]);", html, re.S).group(1))
           days = json.loads(re.search(r"const DAY=(\{.*\});", html).group(1))
-
           books = json.loads(re.search(r"const BOOKS=(\{.*\});", html).group(1))
 
-          now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)
-          key = now.strftime("%Y-%m-%d")
-          entry = next((e for e in plan if e[0] == key), None)
-          if entry is None:
-              print("No reading for today. Nothing sent.")
-              sys.exit(0)
+          zone = datetime.timezone(datetime.timedelta(hours=3))
+          now = datetime.datetime.now(zone)
 
-          if entry[1]:
+          def reading(key):
+              entry = next((e for e in plan if e[0] == key), None)
+              if entry is None:
+                  return None
+              if not entry[1]:
+                  return "Leo ni siku ya maombi.\nToday is prayer day."
               msg = days.get(key, ["", "", "", ""])
               sw = f"Somo la leo: {books[entry[2]][1]} {entry[1]}. {msg[3]}".strip()
               en = f"Today's reading: {books[entry[2]][0]} {entry[1]}. {msg[2]}".strip()
-          else:
-              sw = "Leo ni siku ya maombi."
-              en = "Today is prayer day."
-          if now.hour < 11:
-              hello = "Habari za asubuhi. / Good morning."
-          elif now.hour < 17:
-              hello = "Mchana: bado una nafasi ya kusoma. / Midday: there is still time to read."
-          else:
-              hello = "Jioni: kama hujasoma, soma sasa. / Evening: if you have not read, read now."
-          text = hello + "\n" + sw + "\n" + en
-          print(text)
+              return sw + "\n" + en
 
-          if os.environ.get("DRY"):
-              sys.exit(0)
-          if not os.environ.get("KEY"):
-              sys.exit("The secret ONESIGNAL_API_KEY is missing.")
-
-          def segment(name):
-              return {"included_segments": [name]}
-
-          targets = [
-              ("Total Subscriptions", segment("Total Subscriptions")),
-              ("Subscribed Users", segment("Subscribed Users")),
-              ("Active Subscriptions", segment("Active Subscriptions")),
-              ("Everyone who has opened the app", {"filters": [
-                  {"field": "session_count", "relation": ">", "value": "0"}]}),
-          ]
-          for name, target in targets:
+          def post(key, text, extra):
               body = {
                   "app_id": APP_ID,
                   "target_channel": "push",
-                  **target,
+                  "filters": [{"field": "session_count", "relation": ">", "value": "0"}],
                   "headings": {"en": "Graedy Bible Study"},
                   "contents": {"en": text},
                   "url": "https://mundo160.github.io/gbs-app/?d=" + key,
+                  **extra,
               }
+              if os.environ.get("DRY"):
+                  print("DRY", extra, text.replace("\n", " | ")[:120])
+                  return True
               request = urllib.request.Request(
                   "https://api.onesignal.com/notifications",
                   data=json.dumps(body).encode(),
@@ -86,8 +86,39 @@ jobs:
                   reply = json.load(urllib.request.urlopen(request, timeout=30))
               except urllib.error.HTTPError as error:
                   reply = {"errors": f"{error.code} {error.read().decode()}"}
-              print(name, reply)
-              if reply.get("id"):
-                  sys.exit(0)
-          sys.exit("The reminder was not sent. See the messages above.")
+              print(key, extra.get("send_after", "now"), reply)
+              return bool(reply.get("id"))
+
+          if not os.environ.get("DRY") and not os.environ.get("KEY"):
+              sys.exit("The secret ONESIGNAL_API_KEY is missing.")
+
+          wanted, failed = 0, 0
+          for ahead in range(DAYS_AHEAD):
+              day = (now + datetime.timedelta(days=ahead)).date()
+              key = day.isoformat()
+              text = reading(key)
+              if text is None:
+                  continue
+              for hour, hello in SLOTS:
+                  when = datetime.datetime(day.year, day.month, day.day, hour, tzinfo=zone)
+                  if when <= now + datetime.timedelta(minutes=5):
+                      continue
+                  wanted += 1
+                  extra = {
+                      "send_after": when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                      # the same day and hour can only be booked once
+                      "idempotency_key": str(uuid.uuid5(uuid.NAMESPACE_URL, f"gbs-{key}-{hour}")),
+                  }
+                  failed += not post(key, hello + "\n" + text, extra)
+
+          if os.environ.get("SEND_NOW") == "true":
+              key = now.date().isoformat()
+              text = reading(key)
+              if text:
+                  wanted += 1
+                  failed += not post(key, text, {})
+
+          print(f"Booked or confirmed: {wanted - failed} of {wanted}")
+          if failed:
+              sys.exit("Some reminders were not booked. See the messages above.")
           EOF
