@@ -16,10 +16,10 @@ const T = {
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
     fail: "That did not work. Check your internet and try again.", care: "Please do not share other people's private matters." },
-  sw: { title: "Shiriki tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
+  sw: { title: "Tushirikishe tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
     none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti",
-    reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Haitawezekana kuirejesha.", mod: "Ingia kama msimamizi",
+    reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
     fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Tafadhali usishiriki mambo binafsi ya watu wengine." }
 };
