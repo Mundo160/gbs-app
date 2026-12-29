@@ -12,7 +12,7 @@ const CONFIG = {
 const T = {
   en: { title: "Share your meditation", name: "Your name", ph: "What has God shown you in today's reading?", post: "Post", wa: "Also send on WhatsApp",
     code: "Enter the GBS group code to read and write", join: "Join", badCode: "That code is not correct.", loading: "Loading...",
-    none: "No meditations yet. Be the first.", comments: "Comments", comment: "Write a comment...", send: "Send", del: "Delete", report: "Report",
+    none: "No meditations yet. Be the first.", comments: "Comments", comment: "Write a comment...", send: "Send", del: "Delete", report: "Report", share: "Share", news: "New reactions on your post",
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
     fail: "That did not work. Check your internet and try again.", care: "Anyone who has the app can read this. Please do not share private matters.",
@@ -20,7 +20,7 @@ const T = {
     used: "Most used tabs (last 7 days)", tabs: ["Today", "Plan", "Lessons", "Quiz", "Reflect", "About"], usedNote: "Number of times a phone opened the tab, counted once a day." },
   sw: { title: "Tushirikishe tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
-    none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti",
+    none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti", share: "Shiriki", news: "Maitikio mapya kwenye tafakari yako",
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
     fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Kila mwenye programu hii anaweza kusoma. Tafadhali usiandike mambo ya siri.",
@@ -57,10 +57,86 @@ async function load() {
   const snap = await F.getDocs(F.query(F.collection(db, "posts"), F.orderBy("at", "desc"), F.limit(50)));
   posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   await Promise.all(Object.keys(open).map(loadComments));
+  await Promise.all(posts.map(loadReactions));
+  // opening Reflect counts as seeing them
+  const fresh = newOnes(posts);
+  if (document.getElementById("med")) { news = fresh.length || news; markSeen(fresh) }
   // if the counter cannot be read, the meditations still show
   stats = mod ? await countVisits().catch(e => { console.error(e); return null }) : null;
   state = "list";
 }
+// reactions: one record per phone per button on each post; only the numbers are shown
+const KINDS = { amen: ["\u{1F64F}", "Amen", "Amina"], bless: ["\u2764\uFE0F", "Blessed me", "Imenibariki"] };
+async function loadReactions(p) {
+  p.r = { amen: { n: 0 }, bless: { n: 0 } };
+  p.others = [];
+  try {
+    (await F.getDocs(F.query(F.collection(db, "posts", p.id, "reactions"), F.limit(500)))).docs.forEach(d => {
+      const x = d.data(), r = p.r[x.kind];
+      if (r) { r.n++; if (x.uid === auth.currentUser.uid) r.mine = true; else p.others.push(p.id + "/" + d.id) }
+    });
+  } catch (e) { console.warn("reactions not read", e.code || e) } // the posts still show
+}
+const reaction = (p, kind) => {
+  const r = p.r?.[kind] || { n: 0 }, k = KINDS[kind];
+  return `<button data-m="react" data-k="${p.id}" data-v="${kind}" class="react${r.mine ? " mine" : ""}" aria-pressed="${!!r.mine}">${k[0]} ${k[lang === "en" ? 1 : 2]}${r.n ? " " + r.n : ""}</button>`;
+};
+// only the pressed button is redrawn, so a half-written comment is not lost
+async function react(button) {
+  const p = posts.find(x => x.id === button.dataset.k), kind = button.dataset.v;
+  if (!p?.r) return;
+  button.disabled = true;
+  try {
+    const r = p.r[kind], doc = F.doc(db, "posts", p.id, "reactions", auth.currentUser.uid + "_" + kind);
+    if (r.mine) await F.deleteDoc(doc);
+    else await F.setDoc(doc, { uid: auth.currentUser.uid, kind });
+    r.mine = !r.mine; r.n += r.mine ? 1 : -1;
+    button.outerHTML = reaction(p, kind);
+  } catch (e) { console.error(e); button.disabled = false; alert(T[lang].fail) }
+}
+
+// share one post outside the app: the phone's share menu, or WhatsApp where there is none
+async function share(id) {
+  const p = posts.find(x => x.id === id);
+  if (!p) return;
+  const text = `${p.text}\n\n\u2014 ${p.name}, ${when(p.at)}\nGraedy Bible Study \u00b7 Jifunze kwa kuandika\n${location.origin}${location.pathname}`;
+  if (navigator.share) try { await navigator.share({ text }) } catch (e) {} // closing the share menu is not an error
+  else window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+}
+
+// tell a writer about new reactions on their posts; what has been seen is kept on the phone
+let news = 0;
+const seen = () => { try { return new Set(JSON.parse(store.get("gbs-seen") || "[]")) } catch (e) { return new Set() } };
+const newOnes = list => { const old = seen(); return list.filter(p => p.uid === auth.currentUser.uid).flatMap(p => p.others || []).filter(k => !old.has(k)) };
+function markSeen(keys) {
+  store.set("gbs-seen", JSON.stringify([...seen(), ...keys].slice(-1000)));
+  document.getElementById("newsdot")?.remove();
+  document.getElementById("newsbar")?.remove();
+}
+function announce(n) {
+  markSeen([]); // clears an earlier notice
+  if (!n) return;
+  const t = T[document.documentElement.lang === "sw" ? "sw" : "en"];
+  // the tab bar is redrawn on every tap, so the number is drawn with a style rule
+  const dot = document.createElement("style");
+  dot.id = "newsdot";
+  dot.textContent = `nav button[data-t="4"]::after{content:"${n}";background:#c8141b;color:#fff;border-radius:9px;padding:0 6px;margin-left:3px;font-size:11px}`;
+  const bar = document.createElement("button");
+  bar.id = "newsbar";
+  bar.textContent = `\u{1F514} ${t.news}: ${n}`;
+  bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:70px;z-index:9;padding:12px;border:0;border-radius:10px;background:#a50f15;color:#fff;font:inherit;font-weight:700";
+  bar.onclick = () => document.querySelector('nav button[data-t="4"]').click();
+  document.head.append(dot);
+  document.body.append(bar);
+}
+async function notices() {
+  if (!store.get("gbs-name")) return; // only people who have written something
+  await start();
+  const mine = (await F.getDocs(F.query(F.collection(db, "posts"), F.where("uid", "==", auth.currentUser.uid), F.limit(30)))).docs.map(d => ({ id: d.id, ...d.data() }));
+  await Promise.all(mine.map(loadReactions));
+  if (!document.getElementById("med")) announce(newOnes(mine).length);
+}
+
 async function loadComments(id) {
   const snap = await F.getDocs(F.query(F.collection(db, "posts", id, "comments"), F.orderBy("at", "asc"), F.limit(100)));
   open[id] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -103,7 +179,7 @@ async function tap(tab) {
   store.set(key, day);
 }
 const tapped = tab => tap(tab).catch(e => console.warn("tab not counted", e.code || e));
-document.addEventListener("click", e => { const t = e.target.dataset?.t; if (t !== undefined && e.target.closest("nav")) tapped(+t) }, true);
+document.addEventListener("click", e => { const t = e.target.dataset?.t; if (t !== undefined && e.target.closest("nav")) { tapped(+t); if (t !== "4") news = 0 } }, true);
 
 async function countTabs(from) {
   const n = [0, 0, 0, 0, 0, 0];
@@ -144,8 +220,9 @@ function render() {
   const t = T[lang];
   const card = (h, b) => `<div class="card"><h2>${h}</h2>${b}</div>`;
   const field = 'style="width:100%;font:inherit;padding:8px;margin-bottom:6px;border:1px solid #ccd;border-radius:8px"';
-  let html = "<style>#med .link{border:0;background:none;color:#a50f15;padding:4px 12px 4px 0;font-weight:600}</style>";
+  let html = "<style>#med .link{border:0;background:none;color:#a50f15;padding:4px 12px 4px 0;font-weight:600}#med .react{border:1px solid #ddd;background:#fff;color:#222;border-radius:16px;padding:6px 12px;margin:0 8px 8px 0;font:inherit;font-size:14px}#med .react.mine{border-color:#a50f15;background:#fdecee;font-weight:700}</style>";
   if (note) html += `<div class="card"><p>${esc(note)}</p></div>`;
+  if (news && state === "list") html += `<div class="card"><p><b>\u{1F514} ${t.news}: ${news}</b></p></div>`;
   if (state === "loading") html += card(t.title, `<p>${t.loading}</p>`);
   if (state === "join") html += card(t.title, `<p>${t.code}</p><input id="code" ${field} autocomplete="off"><button class="opt" data-m="join">${t.join}</button>`);
   if (state === "list") {
@@ -153,7 +230,7 @@ function render() {
     html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
       <button class="opt" data-m="post">${t.post}</button><button class="opt" id="wa">${t.wa}</button><p><small>${t.care}</small></p>`);
-    html += posts.length ? posts.map(p => `<div class="card">${entry(p, p.id)}
+    html += posts.length ? posts.map(p => `<div class="card">${entry(p, p.id)}<div>${reaction(p, "amen")}${reaction(p, "bless")}<button data-m="share" data-k="${p.id}" class="react">\u{1F4E4} ${t.share}</button></div>
       ${open[p.id] ? open[p.id].map(c => `<div style="border-top:1px solid #eee;margin-left:12px">${entry(c, p.id + "/" + c.id)}</div>`).join("") +
         `<textarea id="c-${p.id}" ${field} rows="2" maxlength="1000" placeholder="${t.comment}"></textarea><button class="opt" data-m="comment" data-k="${p.id}">${t.send}</button>`
         : `<button data-m="open" data-k="${p.id}" class="link">&#128172; ${t.comments}</button>`}</div>`).join("") : `<p class="note">${t.none}</p>`;
@@ -178,6 +255,8 @@ document.addEventListener("input", e => { if (e.target.id === "msg") store.set("
 document.addEventListener("click", async e => {
   const m = e.target.dataset?.m, k = e.target.dataset?.k, t = T[lang];
   if (!m || !e.target.closest("#med")) return;
+  if (m === "react") return react(e.target);
+  if (m === "share") return share(k);
   const uid = () => auth.currentUser.uid;
   if (m === "mod") {
     // the popup must open straight from the tap, so nothing is awaited before it
@@ -223,4 +302,5 @@ document.addEventListener("click", async e => {
 });
 
 visit().catch(e => console.warn("visit not counted", e.code || e));
+notices().catch(e => console.warn("reactions not checked", e.code || e));
 tapped(0); // the app opens on Today
