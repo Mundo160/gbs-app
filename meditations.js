@@ -28,7 +28,7 @@ const T = {
     used: "Kurasa zinazotumika zaidi (siku 7)", tabs: ["Leo", "Ratiba", "Masomo", "Maswali", "Tafakari", "Kuhusu"], usedNote: "Mara ambazo simu zilifungua ukurasa, mara moja kwa siku." }
 };
 
-let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, note = "", mod = false, stats = null;
+let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, writing = {}, note = "", mod = false, stats = null;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get: k => { try { return localStorage.getItem(k) || "" } catch (e) { return "" } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
 const isMod = () => mod;
@@ -56,7 +56,8 @@ async function load() {
   }
   const snap = await F.getDocs(F.query(F.collection(db, "posts"), F.orderBy("at", "desc"), F.limit(50)));
   posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  await Promise.all(Object.keys(open).map(loadComments));
+  // comments show under their post straight away
+  await Promise.all(posts.map(x => loadComments(x.id).catch(e => console.warn("comments not read", e.code || e))));
   await Promise.all(posts.map(loadReactions));
   // opening Reflect counts as seeing them
   const fresh = newOnes(posts);
@@ -231,9 +232,9 @@ function render() {
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
       <button class="opt" data-m="post">${t.post}</button><button class="opt" id="wa">${t.wa}</button><p><small>${t.care}</small></p>`);
     html += posts.length ? posts.map(p => `<div class="card">${entry(p, p.id)}<div>${reaction(p, "amen")}${reaction(p, "bless")}<button data-m="share" data-k="${p.id}" class="react">\u{1F4E4} ${t.share}</button></div>
-      ${open[p.id] ? open[p.id].map(c => `<div style="border-top:1px solid #eee;margin-left:12px">${entry(c, p.id + "/" + c.id)}</div>`).join("") +
-        `<textarea id="c-${p.id}" ${field} rows="2" maxlength="1000" placeholder="${t.comment}"></textarea><button class="opt" data-m="comment" data-k="${p.id}">${t.send}</button>`
-        : `<button data-m="open" data-k="${p.id}" class="link">&#128172; ${t.comments}</button>`}</div>`).join("") : `<p class="note">${t.none}</p>`;
+      ${(open[p.id] || []).map(c => `<div style="border-top:1px solid #eee;margin-left:12px">${entry(c, p.id + "/" + c.id)}</div>`).join("")}
+      ${writing[p.id] ? `<textarea id="c-${p.id}" ${field} rows="2" maxlength="1000" placeholder="${t.comment}"></textarea><button class="opt" data-m="comment" data-k="${p.id}">${t.send}</button>`
+        : `<button data-m="open" data-k="${p.id}" class="link">&#128172; ${t.comment}</button>`}</div>`).join("") : `<p class="note">${t.none}</p>`;
   }
   if (auth && state !== "loading") html += `<button data-m="${isMod() ? "out" : "mod"}" class="link">${isMod() ? t.out : t.mod}</button>`;
   box.innerHTML = html;
@@ -279,6 +280,7 @@ document.addEventListener("click", async e => {
       store.set("gbs-draft", "");
       await load();
     } else if (m === "open") {
+      writing[k] = true;
       await loadComments(k);
     } else if (m === "comment") {
       const name = nameNow(), text = document.getElementById("c-" + k).value.trim();
