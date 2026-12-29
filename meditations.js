@@ -15,14 +15,14 @@ const T = {
     none: "No meditations yet. Be the first.", comments: "Comments", comment: "Write a comment...", send: "Send", del: "Delete", report: "Report",
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
-    fail: "That did not work. Check your internet and try again.", care: "Please do not share other people's private matters.",
+    fail: "That did not work. Check your internet and try again.", care: "Anyone who has the app can read this. Please do not share private matters.",
     visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other" },
   sw: { title: "Tushirikishe tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
     none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti",
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
-    fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Tafadhali usishiriki mambo binafsi ya watu wengine.",
+    fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Kila mwenye programu hii anaweza kusoma. Tafadhali usiandike mambo ya siri.",
     visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine" }
 };
 
@@ -52,8 +52,6 @@ async function load() {
     try { reported = new Set((await F.getDocs(F.collection(db, "reports"))).docs.map(d => d.data().post)); mod = true }
     catch (e) { if (e.code !== "permission-denied") throw e }
   }
-  const member = mod || (await F.getDoc(F.doc(db, "members", auth.currentUser.uid))).exists();
-  if (!member) { state = "join"; return }
   const snap = await F.getDocs(F.query(F.collection(db, "posts"), F.orderBy("at", "desc"), F.limit(50)));
   posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   await Promise.all(Object.keys(open).map(loadComments));
