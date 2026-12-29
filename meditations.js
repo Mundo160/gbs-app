@@ -103,7 +103,7 @@ async function tap(tab) {
   store.set(key, day);
 }
 const tapped = tab => tap(tab).catch(e => console.warn("tab not counted", e.code || e));
-document.addEventListener("click", e => { const t = e.target.dataset?.t; if (t !== undefined && e.target.closest("nav")) tapped(+t) });
+document.addEventListener("click", e => { const t = e.target.dataset?.t; if (t !== undefined && e.target.closest("nav")) tapped(+t) }, true);
 
 async function countTabs(from) {
   const n = [0, 0, 0, 0, 0, 0];
