@@ -15,16 +15,18 @@ const T = {
     none: "No meditations yet. Be the first.", comments: "Comments", comment: "Write a comment...", send: "Send", del: "Delete", report: "Report",
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
-    fail: "That did not work. Check your internet and try again.", care: "Please do not share other people's private matters." },
+    fail: "That did not work. Check your internet and try again.", care: "Please do not share other people's private matters.",
+    visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other" },
   sw: { title: "Tushirikishe tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
     none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti",
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
-    fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Tafadhali usishiriki mambo binafsi ya watu wengine." }
+    fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Tafadhali usishiriki mambo binafsi ya watu wengine.",
+    visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine" }
 };
 
-let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, note = "", mod = false;
+let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, note = "", mod = false, stats = null;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get: k => { try { return localStorage.getItem(k) || "" } catch (e) { return "" } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
 const isMod = () => mod;
@@ -55,11 +57,57 @@ async function load() {
   const snap = await F.getDocs(F.query(F.collection(db, "posts"), F.orderBy("at", "desc"), F.limit(50)));
   posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   await Promise.all(Object.keys(open).map(loadComments));
+  // if the counter cannot be read, the meditations still show
+  stats = mod ? await countVisits().catch(e => { console.error(e); return null }) : null;
   state = "list";
 }
 async function loadComments(id) {
   const snap = await F.getDocs(F.query(F.collection(db, "posts", id, "comments"), F.orderBy("at", "asc"), F.limit(100)));
   open[id] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// visitors: one record per phone per day, holding only the date; only the moderator can read them
+const dayOf = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+// only the kind of device is saved, never its name or number
+const deviceType = () => /Android/i.test(navigator.userAgent) ? "Android" : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "iPhone" : "Other";
+
+// approximate city from the internet address, looked up by GeoJS; the address itself is not saved
+async function cityGuess() {
+  try {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 5000);
+    const g = await (await fetch("https://get.geojs.io/v1/ip/geo.json", { signal: stop.signal })).json();
+    return [g.city || g.region, g.country_code].filter(Boolean).join(", ").slice(0, 60);
+  } catch (e) { return "" }
+}
+
+async function visit() {
+  if (["localhost", "127.0.0.1"].includes(location.hostname)) return;
+  const day = dayOf(new Date());
+  if (store.get("gbs-visit") === day) return;
+  await start();
+  if (auth.currentUser.providerData.length) return; // the moderator is not counted
+  await F.setDoc(F.doc(db, "visits", day + "_" + auth.currentUser.uid), { day, device: deviceType(), city: await cityGuess() });
+  store.set("gbs-visit", day);
+}
+
+async function countVisits() {
+  const visits = F.collection(db, "visits");
+  const count = async q => (await F.getCount(q)).data().count;
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d });
+  const [all, ...each] = await Promise.all([count(visits), ...days.map(d => count(F.query(visits, F.where("day", "==", dayOf(d)))))]);
+  const recent = (await F.getDocs(F.query(visits, F.where("day", ">=", dayOf(days[0])), F.orderBy("day", "desc"), F.limit(300)))).docs.map(d => d.data());
+  return { all, recent, days: days.map((d, i) => ({ date: d.getDate() + "/" + (d.getMonth() + 1), n: each[i] })) };
+}
+
+function visitorCard(s, t) {
+  const top = Math.max(1, ...s.days.map(d => d.n));
+  const box = (label, n) => `<div style="flex:1;background:#f4f4f6;border-radius:8px;padding:8px"><small>${label}</small><div style="font-size:24px;font-weight:700">${n}</div></div>`;
+  return `<div class="card"><h2>${t.visitors}</h2><div style="display:flex;gap:8px">${box(t.today, s.days[6].n)}${box(t.week, s.days.reduce((a, d) => a + d.n, 0))}${box(t.all, s.all)}</div>
+  <div style="display:flex;gap:6px;align-items:flex-end;margin-top:12px;text-align:center;font-size:11px">${s.days.map(d => `<div style="flex:1">${d.n}<div style="height:${Math.round(d.n / top * 60)}px;background:#a50f15"></div>${d.date}</div>`).join("")}</div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:#a50f15;font-weight:600">${t.list}</summary>${s.recent.map(v => `<p style="margin:6px 0">${esc(v.day.slice(8) + "/" + v.day.slice(5, 7))} · ${v.device === "Android" || v.device === "iPhone" ? v.device : t.other}${v.city ? " · " + esc(v.city) : ""}</p>`).join("")}</details>
+  <p><small>${t.once}</small></p></div>`;
 }
 
 function entry(x, key) {
@@ -80,6 +128,7 @@ function render() {
   if (state === "loading") html += card(t.title, `<p>${t.loading}</p>`);
   if (state === "join") html += card(t.title, `<p>${t.code}</p><input id="code" ${field} autocomplete="off"><button class="opt" data-m="join">${t.join}</button>`);
   if (state === "list") {
+    if (isMod() && stats) html += visitorCard(stats, t);
     html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
       <button class="opt" data-m="post">${t.post}</button><button class="opt" id="wa">${t.wa}</button><p><small>${t.care}</small></p>`);
@@ -151,3 +200,5 @@ document.addEventListener("click", async e => {
     }
   });
 });
+
+visit().catch(e => console.warn("visit not counted", e.code || e));
