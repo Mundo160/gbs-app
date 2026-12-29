@@ -138,6 +138,21 @@ async function notices() {
   if (!document.getElementById("med")) announce(newOnes(mine).length);
 }
 
+// the page is redrawn only after a comment is saved, so typed words are never lost
+async function sendComment(button, id) {
+  const t = T[lang], who = document.getElementById("cn-" + id), box = document.getElementById("c-" + id);
+  const say = text => { document.getElementById("cm-" + id).textContent = text };
+  const name = who.value.trim(), text = box.value.trim();
+  if (!name || !text) return say(t.need);
+  store.set("gbs-name", name);
+  button.disabled = true; say("");
+  try {
+    await F.addDoc(F.collection(db, "posts", id, "comments"), { name, text, uid: auth.currentUser.uid, at: F.serverTimestamp() });
+  } catch (e) { console.error(e); button.disabled = false; return say(t.fail) }
+  delete writing[id];
+  await run(() => loadComments(id));
+}
+
 async function loadComments(id) {
   const snap = await F.getDocs(F.query(F.collection(db, "posts", id, "comments"), F.orderBy("at", "asc"), F.limit(100)));
   open[id] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -230,10 +245,10 @@ function render() {
     if (isMod() && stats) html += visitorCard(stats, t);
     html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
-      <button class="opt" data-m="post">${t.post}</button><button class="opt" id="wa">${t.wa}</button><p><small>${t.care}</small></p>`);
+      <button class="opt" data-m="post">${t.post}</button><p><small>${t.care}</small></p>`);
     html += posts.length ? posts.map(p => `<div class="card">${entry(p, p.id)}<div>${reaction(p, "amen")}${reaction(p, "bless")}<button data-m="share" data-k="${p.id}" class="react">\u{1F4E4} ${t.share}</button></div>
       ${(open[p.id] || []).map(c => `<div style="border-top:1px solid #eee;margin-left:12px">${entry(c, p.id + "/" + c.id)}</div>`).join("")}
-      ${writing[p.id] ? `<textarea id="c-${p.id}" ${field} rows="2" maxlength="1000" placeholder="${t.comment}"></textarea><button class="opt" data-m="comment" data-k="${p.id}">${t.send}</button>`
+      ${writing[p.id] ? `<input id="cn-${p.id}" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}"><textarea id="c-${p.id}" ${field} rows="2" maxlength="1000" placeholder="${t.comment}"></textarea><button class="opt" data-m="comment" data-k="${p.id}">${t.send}</button><p id="cm-${p.id}" style="color:#c8141b;font-weight:600"></p>`
         : `<button data-m="open" data-k="${p.id}" class="link">&#128172; ${t.comment}</button>`}</div>`).join("") : `<p class="note">${t.none}</p>`;
   }
   if (auth && state !== "loading") html += `<button data-m="${isMod() ? "out" : "mod"}" class="link">${isMod() ? t.out : t.mod}</button>`;
@@ -258,6 +273,7 @@ document.addEventListener("click", async e => {
   if (!m || !e.target.closest("#med")) return;
   if (m === "react") return react(e.target);
   if (m === "share") return share(k);
+  if (m === "comment") return sendComment(e.target, k);
   const uid = () => auth.currentUser.uid;
   if (m === "mod") {
     // the popup must open straight from the tap, so nothing is awaited before it
@@ -281,11 +297,6 @@ document.addEventListener("click", async e => {
       await load();
     } else if (m === "open") {
       writing[k] = true;
-      await loadComments(k);
-    } else if (m === "comment") {
-      const name = nameNow(), text = document.getElementById("c-" + k).value.trim();
-      if (!name || !text) { note = t.need; return }
-      await F.addDoc(F.collection(db, "posts", k, "comments"), { name, text, uid: uid(), at: F.serverTimestamp() });
       await loadComments(k);
     } else if (m === "del") {
       if (!confirm(t.sure)) return;
