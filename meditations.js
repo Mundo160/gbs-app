@@ -13,6 +13,9 @@ const T = {
   en: { title: "Share your meditation", name: "Your name", ph: "What has God shown you in today's reading?", post: "Post", wa: "Also send on WhatsApp",
     code: "Enter the GBS group code to read and write", join: "Join", badCode: "That code is not correct.", loading: "Loading...",
     none: "No meditations yet. Be the first.", comments: "Comments", comment: "Write a comment...", send: "Send", del: "Delete", report: "Report", share: "Share", news: "New reactions on your post",
+    jTitle: "Join our WhatsApp groups", jText: "We read and discuss the Bible together every day in our WhatsApp groups.", jNote: "Please note: Kiswahili is mostly used in the groups.",
+    jPhone: "WhatsApp number (07...)", jSend: "Ask to join", jPrivate: "Only the GBS admin can see your name and number. They are used only to add you to a group.",
+    jOk: "Thank you. The admin will contact you on WhatsApp.", jBad: "Write your name and a correct WhatsApp number.", jList: "Join requests", jNone: "No requests waiting.", jNew: "New", jDone: "Remove", jNews: "New join requests",
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
     fail: "That did not work. Check your internet and try again.", care: "Anyone who has the app can read this. Please do not share private matters.",
@@ -21,6 +24,9 @@ const T = {
   sw: { title: "Tushirikishe tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
     none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti", share: "Shiriki", news: "Maitikio mapya kwenye tafakari yako",
+    jTitle: "Jiunge na vikundi vyetu vya WhatsApp", jText: "Tunasoma na kujadili Biblia pamoja kila siku kwenye vikundi vyetu vya WhatsApp.", jNote: "Zingatia: kwenye vikundi tunatumia zaidi Kiswahili.",
+    jPhone: "Namba ya WhatsApp (07...)", jSend: "Omba kujiunga", jPrivate: "Msimamizi wa GBS pekee ndiye atakayeona jina na namba yako. Zitatumika kukuunganisha na kikundi tu.",
+    jOk: "Asante. Msimamizi atawasiliana nawe kwa WhatsApp.", jBad: "Andika jina lako na namba sahihi ya WhatsApp.", jList: "Maombi ya kujiunga", jNone: "Hakuna maombi yanayosubiri.", jNew: "Jipya", jDone: "Ondoa", jNews: "Maombi mapya ya kujiunga",
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
     fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Kila mwenye programu hii anaweza kusoma. Tafadhali usiandike mambo ya siri.",
@@ -28,7 +34,7 @@ const T = {
     used: "Kurasa zinazotumika zaidi (siku 7)", tabs: ["Leo", "Ratiba", "Masomo", "Maswali", "Tafakari", "Kuhusu"], usedNote: "Mara ambazo simu zilifungua ukurasa, mara moja kwa siku." }
 };
 
-let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, writing = {}, note = "", mod = false, stats = null;
+let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, writing = {}, note = "", mod = false, stats = null, joins = null, joinsNew = new Set();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get: k => { try { return localStorage.getItem(k) || "" } catch (e) { return "" } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
 const isMod = () => mod;
@@ -64,6 +70,9 @@ async function load() {
   if (document.getElementById("med")) { news = fresh.length || news; markSeen(fresh) }
   // if the counter cannot be read, the meditations still show
   stats = mod ? await countVisits().catch(e => { console.error(e); return null }) : null;
+  joins = mod ? await readJoins().catch(e => { console.error(e); return null }) : null;
+  store.set("gbs-mod", mod ? "1" : "");
+  if (joins && document.getElementById("med")) { const old = seenJoins(); joinsNew = new Set(joins.map(j => j.key).filter(k => !old.has(k))); store.set("gbs-joins-seen", JSON.stringify(joins.map(j => j.key))) }
   state = "list";
 }
 // reactions: one record per phone per button on each post; only the numbers are shown
@@ -114,7 +123,7 @@ function markSeen(keys) {
   document.getElementById("newsdot")?.remove();
   document.getElementById("newsbar")?.remove();
 }
-function announce(n) {
+function announce(n, label) {
   markSeen([]); // clears an earlier notice
   if (!n) return;
   const t = T[document.documentElement.lang === "sw" ? "sw" : "en"];
@@ -124,15 +133,20 @@ function announce(n) {
   dot.textContent = `nav button[data-t="4"]::after{content:"${n}";background:#c8141b;color:#fff;border-radius:9px;padding:0 6px;margin-left:3px;font-size:11px}`;
   const bar = document.createElement("button");
   bar.id = "newsbar";
-  bar.textContent = `\u{1F514} ${t.news}: ${n}`;
+  bar.textContent = `\u{1F514} ${label || t.news}: ${n}`;
   bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:70px;z-index:9;padding:12px;border:0;border-radius:10px;background:#a50f15;color:#fff;font:inherit;font-weight:700";
   bar.onclick = () => document.querySelector('nav button[data-t="4"]').click();
   document.head.append(dot);
   document.body.append(bar);
 }
 async function notices() {
-  if (!store.get("gbs-name")) return; // only people who have written something
+  const admin = store.get("gbs-mod") === "1";
+  if (!admin && !store.get("gbs-name")) return; // only the admin and people who have written something
   await start();
+  if (admin && auth.currentUser.providerData.length) {
+    const old = seenJoins(), fresh = (await readJoins()).filter(j => !old.has(j.key)).length;
+    if (fresh && !document.getElementById("med")) return announce(fresh, T[document.documentElement.lang === "sw" ? "sw" : "en"].jNews);
+  }
   const mine = (await F.getDocs(F.query(F.collection(db, "posts"), F.where("uid", "==", auth.currentUser.uid), F.limit(30)))).docs.map(d => ({ id: d.id, ...d.data() }));
   await Promise.all(mine.map(loadReactions));
   if (!document.getElementById("med")) announce(newOnes(mine).length);
@@ -152,6 +166,39 @@ async function sendComment(button, id) {
   delete writing[id];
   await run(() => loadComments(id));
 }
+
+// requests to join the WhatsApp groups: anyone may send one, only the moderator can read them
+const phoneNumber = v => { const n = v.replace(/[\s().-]/g, ""); return /^0\d{9}$/.test(n) ? "+255" + n.slice(1) : /^\+?\d{9,15}$/.test(n) ? "+" + n.replace("+", "") : "" };
+const seenJoins = () => { try { return new Set(JSON.parse(store.get("gbs-joins-seen") || "[]")) } catch (e) { return new Set() } };
+async function readJoins() {
+  const snap = await F.getDocs(F.query(F.collection(db, "joins"), F.orderBy("at", "desc"), F.limit(100)));
+  // the key changes if the same phone sends again, so it counts as new
+  return snap.docs.map(d => ({ id: d.id, ...d.data(), key: d.id + "/" + (d.data().at?.seconds || 0) }));
+}
+function joinsCard(list, t) {
+  return `<div class="card"><h2>${t.jList} (${list.length})</h2>${list.length ? list.map(j => `<p><b>${esc(j.name)}</b> <small>${when(j.at)}</small>${joinsNew.has(j.key) ? ` <small style="color:#c8141b;font-weight:700">${t.jNew}</small>` : ""}<br><a href="https://wa.me/${esc(j.phone.replace(/\D/g, ""))}" target="_blank" rel="noopener">${esc(j.phone)}</a> <button data-m="joindel" data-k="${esc(j.id)}" class="link">${t.jDone}</button></p>`).join("") : `<p>${t.jNone}</p>`}</div>`;
+}
+window.gbsJoin = l => {
+  const box = document.getElementById("join");
+  if (!box) return;
+  const t = T[l], field = 'style="width:100%;box-sizing:border-box;font:inherit;padding:8px;margin-bottom:6px;border:1px solid #ccd;border-radius:8px"';
+  box.innerHTML = `<div class="card"><h2>${t.jTitle}</h2><p>${t.jText}</p><p><b>${t.jNote}</b></p>
+    <input id="jn" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}"><input id="jp" ${field} type="tel" maxlength="20" placeholder="${t.jPhone}">
+    <button id="jsend" style="width:100%;font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#c8141b;color:#fff">${t.jSend}</button><p id="jmsg" role="status" style="font-weight:600"></p><p><small>${t.jPrivate}</small></p></div>`;
+};
+document.addEventListener("click", async e => {
+  if (e.target.id !== "jsend") return;
+  const button = e.target, t = T[document.documentElement.lang === "sw" ? "sw" : "en"];
+  const name = document.getElementById("jn").value.trim(), phone = phoneNumber(document.getElementById("jp").value);
+  const say = text => { document.getElementById("jmsg").textContent = text };
+  if (!name || !phone) return say(t.jBad);
+  button.disabled = true; say(t.loading);
+  try {
+    await start();
+    await F.setDoc(F.doc(db, "joins", auth.currentUser.uid), { name, phone, at: F.serverTimestamp() });
+    say(t.jOk);
+  } catch (x) { console.error(x); button.disabled = false; say(t.fail) }
+});
 
 async function loadComments(id) {
   const snap = await F.getDocs(F.query(F.collection(db, "posts", id, "comments"), F.orderBy("at", "asc"), F.limit(100)));
@@ -242,6 +289,7 @@ function render() {
   if (state === "loading") html += card(t.title, `<p>${t.loading}</p>`);
   if (state === "join") html += card(t.title, `<p>${t.code}</p><input id="code" ${field} autocomplete="off"><button class="opt" data-m="join">${t.join}</button>`);
   if (state === "list") {
+    if (isMod() && joins) html += joinsCard(joins, t);
     if (isMod() && stats) html += visitorCard(stats, t);
     html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
@@ -305,6 +353,10 @@ document.addEventListener("click", async e => {
       await F.deleteDoc(ref(k));
       if (!c) delete open[p];
       await load();
+    } else if (m === "joindel") {
+      if (!confirm(t.sure)) return;
+      await F.deleteDoc(F.doc(db, "joins", k));
+      await load();
     } else if (m === "report") {
       await F.addDoc(F.collection(db, "reports"), { post: k, uid: uid(), at: F.serverTimestamp() });
       note = t.thanks;
@@ -315,5 +367,6 @@ document.addEventListener("click", async e => {
 });
 
 visit().catch(e => console.warn("visit not counted", e.code || e));
-notices().catch(e => console.warn("reactions not checked", e.code || e));
+notices().catch(e => console.warn("notices not checked", e.code || e));
+window.gbsJoin(document.documentElement.lang === "sw" ? "sw" : "en"); // if About is already open
 tapped(0); // the app opens on Today

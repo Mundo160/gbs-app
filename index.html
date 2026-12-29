@@ -195,13 +195,14 @@ function draw(){
    return set.map((n,k)=>{const q=QUIZ[n],a=picked[n],done=a!==undefined;return card(`${t.tabs[3]} ${k+1}`,`<p><b>${q[L]}</b></p>`+q[2].map((o,i)=>`<button class="opt ${done&&i===a?(a===q[3]?"right":"wrong"):""} ${all&&i===q[3]?"right":""}" data-q="${n}" data-a="${i}" ${done?"disabled":""}>${done&&i===a?(a===q[3]?"\u2713 ":"\u2717 "):""}${o}</button>`).join("")+(done?`<p><b>${a===q[3]?w("Correct!","Sahihi!"):w("Wrong.","Umekosea.")}</b></p>`:""))}).join("")+
     (all?`<div id="score">`+card(w("Your score","Alama zako"),`<p class="big">${score} / ${set.length}</p>`+(wrong.length?`<p><b>${w("Correct answers","Majibu sahihi")}</b></p>`+wrong.map(([q,n,i])=>`<p>${i+1}. ${q[L]}<br>\u2713 <b>${q[2][q[3]]}</b></p>`).join(""):`<p>${w("All correct. Well done! \ud83c\udf89","Umepata yote. Hongera! \ud83c\udf89")}</p>`)+`<button class="opt" id="again">${w("New questions","Maswali mapya")}</button>`)+`</div>`:`<p class="note">${w(`Answered ${Object.keys(picked).length} of ${set.length}`,`Umejibu ${Object.keys(picked).length} kati ya ${set.length}`)}</p>`)},
   ()=>`<div id="med"></div>`,
-  ()=>{const a=ABOUT[lang];return card(a[0],`<p><b>Graedy Bible Study (GBS)</b></p><p>${a[1]}</p>`)+card(a[2],`<p><i>${a[3]}</i></p>`)+card(a[4],`<p><b>${a[5]}</b></p><p>${a[6]}</p>`)},
+  ()=>{const a=ABOUT[lang];return card(a[0],`<p><b>Graedy Bible Study (GBS)</b></p><p>${a[1]}</p>`)+card(a[2],`<p><i>${a[3]}</i></p>`)+card(a[4],`<p><b>${a[5]}</b></p><p>${a[6]}</p>`)+`<div id="join"></div>`},
  ];
  $("lang").textContent=t.other;
  document.documentElement.lang=lang;
  $("main").innerHTML=views[tab]();
  if(tab==2&&gsearch)searchLessons();
  if(tab==4&&window.gbsMed)gbsMed(lang);
+ if(tab==5&&window.gbsJoin)gbsJoin(lang);
  $("nav").innerHTML=t.tabs.map((n,i)=>`<button data-t="${i}" class="${i==tab?"on":""}">${n}</button>`).join("");
 }
 document.addEventListener("click",e=>{
