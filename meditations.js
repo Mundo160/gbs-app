@@ -16,14 +16,16 @@ const T = {
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
     fail: "That did not work. Check your internet and try again.", care: "Anyone who has the app can read this. Please do not share private matters.",
-    visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other" },
+    visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other",
+    used: "Most used tabs (last 7 days)", tabs: ["Today", "Plan", "Lessons", "Quiz", "Reflect", "About"], usedNote: "Number of times a phone opened the tab, counted once a day." },
   sw: { title: "Tushirikishe tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
     none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti",
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
     fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Kila mwenye programu hii anaweza kusoma. Tafadhali usiandike mambo ya siri.",
-    visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine" }
+    visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine",
+    used: "Kurasa zinazotumika zaidi (siku 7)", tabs: ["Leo", "Ratiba", "Masomo", "Maswali", "Tafakari", "Kuhusu"], usedNote: "Mara ambazo simu zilifungua ukurasa, mara moja kwa siku." }
 };
 
 let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, note = "", mod = false, stats = null;
@@ -90,13 +92,33 @@ async function visit() {
   store.set("gbs-visit", day);
 }
 
+// which tabs are used: one record per phone per day per tab, holding only the date and the tab number
+async function tap(tab) {
+  if (["localhost", "127.0.0.1"].includes(location.hostname)) return;
+  const day = dayOf(new Date()), key = "gbs-tab-" + tab;
+  if (store.get(key) === day) return;
+  await start();
+  if (auth.currentUser.providerData.length) return;
+  await F.setDoc(F.doc(db, "taps", day + "_" + auth.currentUser.uid + "_" + tab), { day, tab });
+  store.set(key, day);
+}
+const tapped = tab => tap(tab).catch(e => console.warn("tab not counted", e.code || e));
+document.addEventListener("click", e => { const t = e.target.dataset?.t; if (t !== undefined && e.target.closest("nav")) tapped(+t) });
+
+async function countTabs(from) {
+  const n = [0, 0, 0, 0, 0, 0];
+  (await F.getDocs(F.query(F.collection(db, "taps"), F.where("day", ">=", from), F.limit(3000)))).docs.forEach(d => n[d.data().tab]++);
+  return n;
+}
+
 async function countVisits() {
   const visits = F.collection(db, "visits");
   const count = async q => (await F.getCount(q)).data().count;
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d });
   const [all, ...each] = await Promise.all([count(visits), ...days.map(d => count(F.query(visits, F.where("day", "==", dayOf(d)))))]);
   const recent = (await F.getDocs(F.query(visits, F.where("day", ">=", dayOf(days[0])), F.orderBy("day", "desc"), F.limit(300)))).docs.map(d => d.data());
-  return { all, recent, days: days.map((d, i) => ({ date: d.getDate() + "/" + (d.getMonth() + 1), n: each[i] })) };
+  const tabs = await countTabs(dayOf(days[0])).catch(e => { console.error(e); return null });
+  return { all, recent, tabs, days: days.map((d, i) => ({ date: d.getDate() + "/" + (d.getMonth() + 1), n: each[i] })) };
 }
 
 function visitorCard(s, t) {
@@ -104,6 +126,7 @@ function visitorCard(s, t) {
   const box = (label, n) => `<div style="flex:1;background:#f4f4f6;border-radius:8px;padding:8px"><small>${label}</small><div style="font-size:24px;font-weight:700">${n}</div></div>`;
   return `<div class="card"><h2>${t.visitors}</h2><div style="display:flex;gap:8px">${box(t.today, s.days[6].n)}${box(t.week, s.days.reduce((a, d) => a + d.n, 0))}${box(t.all, s.all)}</div>
   <div style="display:flex;gap:6px;align-items:flex-end;margin-top:12px;text-align:center;font-size:11px">${s.days.map(d => `<div style="flex:1">${d.n}<div style="height:${Math.round(d.n / top * 60)}px;background:#a50f15"></div>${d.date}</div>`).join("")}</div>
+  ${s.tabs ? `<p style="margin:12px 0 4px"><b>${t.used}</b></p>` + s.tabs.map((n, i) => [t.tabs[i], n]).sort((a, b) => b[1] - a[1]).map(([name, n]) => `<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:80px">${name}</span><div style="flex:1"><div style="height:12px;width:${Math.round(n / Math.max(1, ...s.tabs) * 100)}%;background:#a50f15"></div></div><span>${n}</span></div>`).join("") + `<p><small>${t.usedNote}</small></p>` : ""}
   <details style="margin-top:12px"><summary style="cursor:pointer;color:#a50f15;font-weight:600">${t.list}</summary>${s.recent.map(v => `<p style="margin:6px 0">${esc(v.day.slice(8) + "/" + v.day.slice(5, 7))} · ${v.device === "Android" || v.device === "iPhone" ? v.device : t.other}${v.city ? " · " + esc(v.city) : ""}</p>`).join("")}</details>
   <p><small>${t.once}</small></p></div>`;
 }
@@ -200,3 +223,4 @@ document.addEventListener("click", async e => {
 });
 
 visit().catch(e => console.warn("visit not counted", e.code || e));
+tapped(0); // the app opens on Today
