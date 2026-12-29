@@ -32,7 +32,7 @@ let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new S
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get: k => { try { return localStorage.getItem(k) || "" } catch (e) { return "" } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
 const isMod = () => mod;
-const when = at => at ? at.toDate().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "";
+const when = at => at ? at.toDate().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
 
 let started;
 function start() {
@@ -127,7 +127,7 @@ function visitorCard(s, t) {
   return `<div class="card"><h2>${t.visitors}</h2><div style="display:flex;gap:8px">${box(t.today, s.days[6].n)}${box(t.week, s.days.reduce((a, d) => a + d.n, 0))}${box(t.all, s.all)}</div>
   <div style="display:flex;gap:6px;align-items:flex-end;margin-top:12px;text-align:center;font-size:11px">${s.days.map(d => `<div style="flex:1">${d.n}<div style="height:${Math.round(d.n / top * 60)}px;background:#a50f15"></div>${d.date}</div>`).join("")}</div>
   ${s.tabs ? `<p style="margin:12px 0 4px"><b>${t.used}</b></p>` + s.tabs.map((n, i) => [t.tabs[i], n]).sort((a, b) => b[1] - a[1]).map(([name, n]) => `<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:80px">${name}</span><div style="flex:1"><div style="height:12px;width:${Math.round(n / Math.max(1, ...s.tabs) * 100)}%;background:#a50f15"></div></div><span>${n}</span></div>`).join("") + `<p><small>${t.usedNote}</small></p>` : ""}
-  <details style="margin-top:12px"><summary style="cursor:pointer;color:#a50f15;font-weight:600">${t.list}</summary>${s.recent.map(v => `<p style="margin:6px 0">${esc(v.day.slice(8) + "/" + v.day.slice(5, 7))} · ${v.device === "Android" || v.device === "iPhone" ? v.device : t.other}${v.city ? " · " + esc(v.city) : ""}</p>`).join("")}</details>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:#a50f15;font-weight:600">${t.list}</summary>${s.recent.map(v => `<p style="margin:6px 0">${esc(v.day.slice(8) + "/" + v.day.slice(5, 7) + "/" + v.day.slice(0, 4))} · ${v.device === "Android" || v.device === "iPhone" ? v.device : t.other}${v.city ? " · " + esc(v.city) : ""}</p>`).join("")}</details>
   <p><small>${t.once}</small></p></div>`;
 }
 
