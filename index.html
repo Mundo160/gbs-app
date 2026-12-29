@@ -166,7 +166,7 @@ function draw(){
   ()=>{const w=(en,sw)=>lang=="en"?en:sw,all=PLAN.filter(e=>bookOf(e)==bookNow),read=all.filter(e=>done[e[0]]),left=all.filter(e=>!done[e[0]]),
     row=e=>`<label class="day ${e[0]==today?"now":""}"><input type="checkbox" data-c="${e[0]}" ${done[e[0]]?"checked":""}> ${date(e[0])}: ${label(e)}</label>`;
    // ticked days move to a folded "Completed" section, where they can be unticked
-   return card(`${t.plan}: ${BOOKS[bookNow][lang=="en"?0:1]}`,`<p class="note">${w(`${read.length} of ${all.length} done`,`${read.length} kati ya ${all.length} zimekamilika`)}</p>`+
+   return card(`${t.plan}: ${BOOKS[bookNow][lang=="en"?0:1]}`,`<p class="note">${w(`${read.length} of ${all.length} done`,`${read.length} kati ya ${all.length} zimekamilika`)}</p><p class="note">${w('When you have read a chapter, tick it. It leaves this list and moves to "Completed" at the bottom, where you can untick it.','Ukishasoma sura, weka tiki. Itaondoka kwenye orodha hii na kuhamia "Nilizosoma" chini, ambako unaweza kuondoa tiki.')}</p>`+
     (left.length?left.map(row).join(""):`<p>${w("Well done! You have finished this book. 🎉","Hongera! Umemaliza kitabu hiki. 🎉")}</p>`)+
     (read.length?`<details id="donebox" ${showDone?"open":""}><summary>✅ ${w("Completed","Nilizosoma")} (${read.length})</summary>${read.map(row).join("")}</details>`:""))},
   ()=>{const s=lang=="en"?0:1,w=(en,sw)=>s?sw:en,bk=GBOOKS.find(x=>x[0]==gbook),n=bk?bk[1+s]:"";
