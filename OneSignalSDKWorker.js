@@ -4,7 +4,7 @@ importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 // Internet first, so updates show at once; the saved copy is used only when there is no internet.
 const CACHE = "gbs-offline-1";
 const FIREBASE = "https://www.gstatic.com/firebasejs/12.4.0/";
-const APP = ["./", "meditations.js", "manifest.json", "GBS_logo.jpg"];
+const APP = ["./", "meditations.js", "lessons.js", "manifest.json", "GBS_logo.jpg"];
 const EXTRA = ["firebase-app.js", "firebase-auth.js", "firebase-firestore-lite.js"].map(f => FIREBASE + f);
 
 self.addEventListener("install", e => {
