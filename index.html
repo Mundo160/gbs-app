@@ -43,6 +43,7 @@ nav button.on{color:#a50f15;font-weight:700;border-top:3px solid #c8141b}
 @keyframes spin{to{transform:rotate(360deg)}}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#1f2430;color:#fff;padding:10px 18px;border-radius:20px;font-weight:600;z-index:20;white-space:nowrap}
 .full{display:block;margin-top:10px;padding:10px 12px;border:1px solid #c8141b;border-radius:8px;background:#fff;color:#a50f15;font-weight:600;text-align:center;text-decoration:none}
+.new{background:#a50f15;color:#fff;border-radius:8px;padding:1px 7px;margin-left:6px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="GBS_logo.jpg">
@@ -142,10 +143,13 @@ try{done=JSON.parse(localStorage.getItem("gbs-jer"))||{}}catch(e){}
 const $=id=>document.getElementById(id);
 const card=(h,b)=>`<div class="card"><h2>${h}</h2>${b}</div>`;
 const now=new Date(),today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
-// weekly lessons (lessons.js): each one appears by itself from its date
-const weekAgo=(()=>{const d=new Date(today+"T12:00:00");d.setDate(d.getDate()-7);return d.toISOString().slice(0,10)})();
-const RELEASED=(window.NEWLESSONS||[]).filter(g=>g.from<=today);
-if(RELEASED.length){GROUPS.push(...RELEASED);GROUPS.sort((a,b)=>a.b==b.b?parseInt(a.c)-parseInt(b.c):0)}
+// each book starts with 2 lessons and gains 1 every Monday; nothing already shown is ever hidden.
+// Order in a book: the new ones in lessons.js, then the earlier ones; later batches (after:true) go last.
+const WEEK=Math.max(0,Math.floor((Date.parse(today)-Date.parse("2026-12-28"))/6048e5));
+(()=>{const byChapter=(a,b)=>parseInt(a.c)-parseInt(b.c),added=window.NEWLESSONS||[],
+ all=[...added.filter(g=>!g.after),...[...GROUPS].sort(byChapter),...added.filter(g=>g.after)],seen={},shown=[];
+ for(const g of all){const n=seen[g.b]=(seen[g.b]||0)+1;if(n<=2+WEEK){g.isNew=WEEK>0&&n==2+WEEK;shown.push(g)}}
+ GROUPS.length=0;GROUPS.push(...shown.sort((a,b)=>a.b==b.b?byChapter(a,b):0))})();
 // ?d=date comes from tapping a reminder
 const asked=new URLSearchParams(location.search).get("d"),fromPush=PLAN.some(e=>e[0]==asked),shown=fromPush?asked:today;
 // only the current book is listed; a prayer day belongs to the book that follows it
@@ -161,12 +165,12 @@ function prayers(day,i){
 }
 const prayCard=(t,day)=>{const p=prayers(day,lang=="en"?0:1);return p.length?card(t.prayFor,"<ul>"+p.map(x=>`<li>${x}</li>`).join("")+"</ul>"):""};
 function pushText(e){const d=DAY[e[0]]||["","","",""];if(e[1]=="R")return[`Leo ni siku ya marudio: ${BOOKS[e[2]][1]}.`,`Today is recap day: ${BOOKS[e[2]][0]}.`];return e[1]?[`Somo la leo: ${BOOKS[e[2]][1]} ${e[1]}. ${d[3]}`,`Today's reading: ${BOOKS[e[2]][0]} ${e[1]}. ${d[2]}`]:["Leo ni siku ya maombi.","Today is prayer day."]}
-const lessonCard=(g,s,w,n)=>g.m?`<details class="gl"><summary><span class="num">${g.c}</span><b>${g.t[s]}</b></summary><div class="in"><h3>${w("The verses","Mistari")}</h3>${lang=="en"?g.pv.map(v=>`<p class="verse"><sup>${v[0]}</sup> ${v[1]}</p>`).join(""):""}<p><b>${n} ${g.pr}</b>${lang=="en"?" (KJV)":""}</p>${lang=="en"?"":wpLinks(g.b.toLowerCase(),g.pr.split(":")[0])}<h3>${w("What does it mean?","Maana yake ni nini?")}</h3><p>${g.m[s]}</p><h3>${w("Spiritual lessons","Mafunzo ya kiroho")}</h3><ol>${g.p.map(x=>`<li>${x[s]}</li>`).join("")}</ol></div></details>`:`<details class="gl"><summary><span class="num">${g.c}</span><b>${g.t[s]}</b></summary><div class="in"><h3>${g.b=="JER"&&g.c=="31"?w("A question from the group","Swali kutoka kikundini"):w("Main lesson","Funzo kuu")}</h3><p>${g.l[s]}</p><h3>${w("What was shared","Tulichoshirikishana")}</h3><ul>${g.s.map(x=>`<li>${x[s]}</li>`).join("")}</ul><h3>${w("Verse","Mstari")}</h3><p class="verse">${w(`"${g.v}" ${n} ${g.r} (KJV)`,swVerse(g.b.toLowerCase(),g.r,n))}</p>${lang=="en"?"":wpLinks(g.b.toLowerCase(),g.c)}</div></details>`;
+const lessonCard=(g,s,w,n)=>g.m?`<details class="gl"><summary><span class="num">${g.c}</span><b>${g.t[s]}</b>${g.isNew?` <small class="new">${w("New","Mapya")}</small>`:""}</summary><div class="in"><h3>${w("The verses","Mistari")}</h3>${lang=="en"?g.pv.map(v=>`<p class="verse"><sup>${v[0]}</sup> ${v[1]}</p>`).join(""):""}<p><b>${n} ${g.pr}</b>${lang=="en"?" (KJV)":""}</p>${lang=="en"?"":wpLinks(g.b.toLowerCase(),g.pr.split(":")[0])}<h3>${w("What does it mean?","Maana yake ni nini?")}</h3><p>${g.m[s]}</p><h3>${w("Spiritual lessons","Mafunzo ya kiroho")}</h3><ol>${g.p.map(x=>`<li>${x[s]}</li>`).join("")}</ol></div></details>`:`<details class="gl"><summary><span class="num">${g.c}</span><b>${g.t[s]}</b>${g.isNew?` <small class="new">${w("New","Mapya")}</small>`:""}</summary><div class="in"><h3>${g.b=="JER"&&g.c=="31"?w("A question from the group","Swali kutoka kikundini"):w("Main lesson","Funzo kuu")}</h3><p>${g.l[s]}</p><h3>${w("What was shared","Tulichoshirikishana")}</h3><ul>${g.s.map(x=>`<li>${x[s]}</li>`).join("")}</ul><h3>${w("Verse","Mstari")}</h3><p class="verse">${w(`"${g.v}" ${n} ${g.r} (KJV)`,swVerse(g.b.toLowerCase(),g.r,n))}</p>${lang=="en"?"":wpLinks(g.b.toLowerCase(),g.c)}</div></details>`;
 // search every lesson in the chosen language; all the typed words must be found
 function searchLessons(){
  const box=$("found"),grid=$("booklist");if(!box)return;
  const s=lang=="en"?0:1,w=(en,sw)=>s?sw:en,words=gsearch.toLowerCase().split(/\s+/).filter(x=>x);
- grid.hidden=words.length>0;if($("week"))$("week").hidden=words.length>0;
+ grid.hidden=words.length>0;
  if(!words.length){box.innerHTML="";return}
  const hits=GROUPS.map(g=>({g,bk:GBOOKS.find(x=>x[0]==g.b)})).filter(({g,bk})=>{if(!bk)return false;
   const text=[bk[1+s],g.c,g.t[s],g.m?g.m[s]:g.l&&g.l[s],...(g.p||g.s||[]).map(x=>x[s])].join(" ").toLowerCase();
@@ -176,11 +180,6 @@ function searchLessons(){
   (hits.length>30?`<p class="note">${w("Showing the first 30. Add a word to narrow it.","Yanaonyeshwa 30 ya kwanza. Ongeza neno ili kupunguza.")}</p>`:"");
 }
 document.addEventListener("input",e=>{if(e.target.id=="gsearch"){gsearch=e.target.value;searchLessons()}});
-function newThisWeek(s,w){
-  const list=RELEASED.filter(g=>g.from>weekAgo&&GBOOKS.some(x=>x[0]==g.b));
-  if(!list.length||gsearch)return "";
-  return `<div id="week"><h3>${w("New this week","Mapya wiki hii")}</h3>`+list.map(g=>{const n=GBOOKS.find(x=>x[0]==g.b)[1+s];return `<p class="note"><b>${n} ${g.c}</b></p>${lessonCard(g,s,w,n)}`}).join("")+`</div>`;
-}
 function draw(){
  const t=T[lang],L=lang=="en"?1:3;
  const label=e=>e[1]=="R"?`${lang=="en"?"Recap":"Marudio"}: ${BOOKS[e[2]][lang=="en"?0:1]}`:e[1]?`${BOOKS[e[2]][lang=="en"?0:1]} ${e[1]}`:t.pray;
@@ -197,7 +196,7 @@ function draw(){
   ()=>{const s=lang=="en"?0:1,w=(en,sw)=>s?sw:en,bk=GBOOKS.find(x=>x[0]==gbook),n=bk?bk[1+s]:"";
    // no book chosen: show the list of books, Old Testament then New
    if(!bk){const nt=GBOOKS.findIndex(x=>x[0]=="MAT"),grid=list=>`<div class="books">${list.filter(x=>GROUPS.some(g=>g.b==x[0])).map(x=>`<button data-gb="${x[0]}"><b>${x[1+s]}</b><small>${GROUPS.filter(g=>g.b==x[0]).length}</small></button>`).join("")}</div>`;
-    return `<p><b>${w("Lessons","Masomo")}</b></p><p class="note">${w("These lessons are summarised from previous discussions in our GBS WhatsApp groups. Tap a book to read them.","Masomo haya ni muhtasari wa mijadala iliyopita kwenye vikundi vyetu vya WhatsApp vya GBS. Bonyeza kitabu uyasome.")}</p>${newThisWeek(s,w)}<input id="gsearch" type="search" value="${gsearch.replace(/"/g,"&quot;")}" placeholder="${w("Search: faith, forgiveness...","Tafuta: imani, msamaha...")}" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #ccd;border-radius:8px;margin-bottom:8px"><div id="found"></div><div id="booklist"><h3 class="tes">${w("Old Testament","Agano la Kale")}</h3>${grid(GBOOKS.slice(0,nt))}<h3 class="tes">${w("New Testament","Agano Jipya")}</h3>${grid(GBOOKS.slice(nt))}</div>`}
+    return `<p><b>${w("Lessons","Masomo")}</b></p><p class="note">${w("These lessons are summarised from previous discussions in our GBS WhatsApp groups. New ones are added to each book every Monday. Tap a book to read them.","Masomo haya ni muhtasari wa mijadala iliyopita kwenye vikundi vyetu vya WhatsApp vya GBS. Kila Jumatatu mapya yanaongezwa kwenye vitabu. Bonyeza kitabu uyasome.")}</p><input id="gsearch" type="search" value="${gsearch.replace(/"/g,"&quot;")}" placeholder="${w("Search: faith, forgiveness...","Tafuta: imani, msamaha...")}" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #ccd;border-radius:8px;margin-bottom:8px"><div id="found"></div><div id="booklist"><h3 class="tes">${w("Old Testament","Agano la Kale")}</h3>${grid(GBOOKS.slice(0,nt))}<h3 class="tes">${w("New Testament","Agano Jipya")}</h3>${grid(GBOOKS.slice(nt))}</div>`}
    return `<button class="back" data-gb="">‹ ${w("All books","Vitabu vyote")}</button><h2 class="bk">${n}</h2><p class="note">${w("Tap a chapter.","Bonyeza sura.")}</p>`+
    GROUPS.filter(g=>g.b==gbook).map(g=>lessonCard(g,s,w,n)).join("")},
   ()=>{const w=(en,sw)=>lang=="en"?en:sw,L=lang=="en"?0:1,set=(round=round||newRound()),all=set.every(n=>picked[n]!==undefined),score=set.filter(n=>picked[n]===QUIZ[n][3]).length,wrong=set.map((n,i)=>[QUIZ[n],n,i]).filter(([q,n])=>picked[n]!==q[3]);
