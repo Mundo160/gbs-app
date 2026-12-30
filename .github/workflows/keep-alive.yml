@@ -1,0 +1,26 @@
+name: Keep reminders on
+
+# GitHub pauses scheduled jobs after 60 days without any change to the project.
+# Once a month this writes today's date in keepalive.txt, so the daily reminders keep running.
+
+on:
+  schedule:
+    - cron: "11 3 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the date and save it
+        run: |
+          date -u +%F > keepalive.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add keepalive.txt
+          git commit -m "Monthly keep-alive" || exit 0
+          git push
