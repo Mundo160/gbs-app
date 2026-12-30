@@ -10,7 +10,7 @@ const CONFIG = {
 };
 
 const T = {
-  en: { title: "Share your meditation", name: "Your name", ph: "What has God shown you in today's reading?", post: "Post", wa: "Also send on WhatsApp",
+  en: { title: "Share your meditation", name: "Your name (optional)", anon: "GBS member", nameTip: "A name is not required. Do not write your full name or phone number.", ph: "What has God shown you in today's reading?", post: "Post", wa: "Also send on WhatsApp",
     code: "Enter the GBS group code to read and write", join: "Join", badCode: "That code is not correct.", loading: "Loading...",
     none: "No meditations yet. Be the first.", comments: "Comments", comment: "Write a comment...", send: "Send", del: "Delete", report: "Report", share: "Share", news: "New reactions on your post",
     jTitle: "Join our WhatsApp groups", jText: "We read and discuss the Bible together every day in our WhatsApp groups.", jNote: "Please note: Kiswahili is mostly used in the groups.",
@@ -19,11 +19,11 @@ const T = {
     hTitle: "Coordinators", hOne: "Coordinator", hMake: "Create a code", hHelp: "Each code works on one phone, every day, with no end date. The coordinator opens Reflect, taps Coordinator sign in and enters it. For a new phone, tap Reset.", hUsed: "In use", hFree: "Not used yet", hReset: "Reset", coIn: "Coordinator sign in", coOut: "Sign out coordinator", hAsk: "Enter the coordinator code you were given", hBad: "That code is not correct, or it is in use on another phone. Ask the admin to reset it.", hOk: "You are now a coordinator.",
     tTitle: "Timetable to share", tBook: "Book", tCopy: "Copy", tDone: "Copied. Now paste it in WhatsApp.", tFail: "Could not copy. Press and hold the text, then copy.",
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
-    out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
+    out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your message first.",
     fail: "That did not work. Check your internet and try again.", care: "Anyone who has the app can read this. Please do not share private matters.",
     visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other",
     used: "Most used tabs (last 7 days)", tabs: ["Today", "Plan", "Lessons", "Quiz", "Reflect", "About"], usedNote: "Number of times a phone opened the tab, counted once a day." },
-  sw: { title: "Tushirikishe tafakari yako", name: "Jina lako", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
+  sw: { title: "Tushirikishe tafakari yako", name: "Jina lako (si lazima)", anon: "Mwana GBS", nameTip: "Si lazima kuandika jina. Usiandike jina kamili wala namba ya simu.", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
     none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti", share: "Shiriki", news: "Maitikio mapya kwenye tafakari yako",
     jTitle: "Jiunge na vikundi vyetu vya WhatsApp", jText: "Tunasoma na kujadili Biblia pamoja kila siku kwenye vikundi vyetu vya WhatsApp.", jNote: "Zingatia: kwenye vikundi tunatumia zaidi Kiswahili.",
@@ -32,7 +32,7 @@ const T = {
     hTitle: "Waratibu", hOne: "Mratibu", hMake: "Tengeneza namba ya siri", hHelp: "Kila namba inatumika kwenye simu moja, kila siku, bila mwisho. Mratibu afungue Tafakari, abonyeze Ingia kama mratibu na aiweke. Akibadilisha simu, bonyeza Fungua upya.", hUsed: "Inatumika", hFree: "Haijatumika", hReset: "Fungua upya", coIn: "Ingia kama mratibu", coOut: "Ondoka uratibu", hAsk: "Weka namba ya siri ya mratibu uliyopewa", hBad: "Namba hiyo si sahihi, au inatumika kwenye simu nyingine. Mwombe msimamizi aifungue upya.", hOk: "Sasa wewe ni mratibu.",
     tTitle: "Ratiba ya kutuma", tBook: "Kitabu", tCopy: "Nakili", tDone: "Imenakiliwa. Sasa ibandike kwenye WhatsApp.", tFail: "Haikunakiliwa. Bonyeza na ushikilie maandishi, kisha nakili.",
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
-    out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
+    out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika ujumbe wako kwanza.",
     fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Kila mwenye programu hii anaweza kusoma. Tafadhali usiandike mambo ya siri.",
     visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine",
     used: "Kurasa zinazotumika zaidi (siku 7)", tabs: ["Leo", "Ratiba", "Masomo", "Maswali", "Tafakari", "Kuhusu"], usedNote: "Mara ambazo simu zilifungua ukurasa, mara moja kwa siku." }
@@ -169,11 +169,11 @@ async function sendComment(button, id) {
   const t = T[lang], who = document.getElementById("cn-" + id), box = document.getElementById("c-" + id);
   const say = text => { document.getElementById("cm-" + id).textContent = text };
   const name = who.value.trim(), text = box.value.trim();
-  if (!name || !text) return say(t.need);
+  if (!text) return say(t.need);
   store.set("gbs-name", name);
   button.disabled = true; say("");
   try {
-    await F.addDoc(F.collection(db, "posts", id, "comments"), { name, text, uid: auth.currentUser.uid, at: F.serverTimestamp() });
+    await F.addDoc(F.collection(db, "posts", id, "comments"), { name: name || t.anon, text, uid: auth.currentUser.uid, at: F.serverTimestamp() });
   } catch (e) { console.error(e); button.disabled = false; return say(t.fail) }
   delete writing[id];
   await run(() => loadComments(id));
@@ -356,7 +356,7 @@ function render() {
     if (isMod() && stats) html += visitorCard(stats, t);
     html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
-      <button class="opt" data-m="post">${t.post}</button><p><small>${t.care}</small></p>`);
+      <button class="opt" data-m="post">${t.post}</button><p><small>${t.nameTip}<br>${t.care}</small></p>`);
     html += posts.length ? posts.map(p => `<div class="card">${entry(p, p.id)}<div>${reaction(p, "amen")}${reaction(p, "bless")}<button data-m="share" data-k="${p.id}" class="react">\u{1F4E4} ${t.share}</button></div>
       ${(open[p.id] || []).map(c => `<div style="border-top:1px solid #eee;margin-left:12px">${entry(c, p.id + "/" + c.id)}</div>`).join("")}
       ${writing[p.id] ? `<input id="cn-${p.id}" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}"><textarea id="c-${p.id}" ${field} rows="2" maxlength="1000" placeholder="${t.comment}"></textarea><button class="opt" data-m="comment" data-k="${p.id}">${t.send}</button><p id="cm-${p.id}" style="color:#c8141b;font-weight:600"></p>`
@@ -408,8 +408,8 @@ document.addEventListener("click", async e => {
       await load();
     } else if (m === "post") {
       const name = nameNow(), text = document.getElementById("msg").value.trim();
-      if (!name || !text) { note = t.need; return }
-      await F.addDoc(F.collection(db, "posts"), { name, text, uid: uid(), at: F.serverTimestamp() });
+      if (!text) { note = t.need; return }
+      await F.addDoc(F.collection(db, "posts"), { name: name || t.anon, text, uid: uid(), at: F.serverTimestamp() });
       store.set("gbs-draft", "");
       await load();
     } else if (m === "open") {
