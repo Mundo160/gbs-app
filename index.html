@@ -236,6 +236,9 @@ async function checkNew(){
 }
 try{const b=JSON.parse(sessionStorage.getItem("gbs-back"));if(b){sessionStorage.removeItem("gbs-back");({tab,lang,gbook}=b);draw();toast(lang=="en"?"\u2713 Updated":"\u2713 Imesasishwa")}}catch(x){}
 checkNew();
+// offline reading: the worker keeps a copy of the app (the same file OneSignal uses for pop-ups)
+if("serviceWorker" in navigator)navigator.serviceWorker.getRegistration().then(r=>r||navigator.serviceWorker.register("OneSignalSDKWorker.js")).catch(()=>{});
+if(!navigator.onLine)toast(lang=="en"?"No internet: showing the saved copy":"Huna mtandao: unaona nakala iliyohifadhiwa");
 let away=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>600000)fresh();else checkNew()});
 </script>
 <script type="module" src="meditations.js"></script>
