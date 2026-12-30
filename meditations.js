@@ -14,7 +14,7 @@ const T = {
     code: "Enter the GBS group code to read and write", join: "Join", badCode: "That code is not correct.", loading: "Loading...",
     none: "No meditations yet. Be the first.", comments: "Comments", comment: "Write a comment...", send: "Send", del: "Delete", report: "Report", share: "Share", news: "New reactions on your post",
     jTitle: "Join our WhatsApp groups", jText: "We read and discuss the Bible together every day in our WhatsApp groups.", jNote: "Please note: Kiswahili is mostly used in the groups.",
-    jPhone: "WhatsApp number (07...)", jSend: "Ask to join", jPrivate: "Only the GBS admin can see your name and number. They are used only to add you to a group.",
+    jPhone: "WhatsApp number (07...)", jSend: "I want to join", jPrivate: "This opens WhatsApp. Ask to join, and an admin will welcome you. The app does not save your name or number.",
     jOk: "Thank you. The admin will contact you on WhatsApp.", jBad: "Write your name and a correct WhatsApp number.", jList: "Join requests", jNone: "No requests waiting.", jNew: "New", jDone: "Remove", jNews: "New join requests",
     hTitle: "Coordinators", hOne: "Coordinator", hMake: "Create a code", hHelp: "Each code works on one phone, every day, with no end date. The coordinator opens Reflect, taps Coordinator sign in and enters it. For a new phone, tap Reset.", hUsed: "In use", hFree: "Not used yet", hReset: "Reset", coIn: "Coordinator sign in", coOut: "Sign out coordinator", hAsk: "Enter the coordinator code you were given", hBad: "That code is not correct, or it is in use on another phone. Ask the admin to reset it.", hOk: "You are now a coordinator.",
     tTitle: "Timetable to share", tBook: "Book", tCopy: "Copy", tDone: "Copied. Now paste it in WhatsApp.", tFail: "Could not copy. Press and hold the text, then copy.",
@@ -27,7 +27,7 @@ const T = {
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
     none: "Bado hakuna tafakari. Kuwa wa kwanza.", comments: "Maoni", comment: "Andika maoni...", send: "Tuma", del: "Futa", report: "Ripoti", share: "Shiriki", news: "Maitikio mapya kwenye tafakari yako",
     jTitle: "Jiunge na vikundi vyetu vya WhatsApp", jText: "Tunasoma na kujadili Biblia pamoja kila siku kwenye vikundi vyetu vya WhatsApp.", jNote: "Zingatia: kwenye vikundi tunatumia zaidi Kiswahili.",
-    jPhone: "Namba ya WhatsApp (07...)", jSend: "Omba kujiunga", jPrivate: "Msimamizi wa GBS pekee ndiye atakayeona jina na namba yako. Zitatumika kukuunganisha na kikundi tu.",
+    jPhone: "Namba ya WhatsApp (07...)", jSend: "Nataka kujiunga", jPrivate: "Hii itafungua WhatsApp. Omba kujiunga, na msimamizi atakukaribisha. App haihifadhi jina wala namba yako.",
     jOk: "Asante. Msimamizi atawasiliana nawe kwa WhatsApp.", jBad: "Andika jina lako na namba sahihi ya WhatsApp.", jList: "Maombi ya kujiunga", jNone: "Hakuna maombi yanayosubiri.", jNew: "Jipya", jDone: "Ondoa", jNews: "Maombi mapya ya kujiunga",
     hTitle: "Waratibu", hOne: "Mratibu", hMake: "Tengeneza namba ya siri", hHelp: "Kila namba inatumika kwenye simu moja, kila siku, bila mwisho. Mratibu afungue Tafakari, abonyeze Ingia kama mratibu na aiweke. Akibadilisha simu, bonyeza Fungua upya.", hUsed: "Inatumika", hFree: "Haijatumika", hReset: "Fungua upya", coIn: "Ingia kama mratibu", coOut: "Ondoka uratibu", hAsk: "Weka namba ya siri ya mratibu uliyopewa", hBad: "Namba hiyo si sahihi, au inatumika kwenye simu nyingine. Mwombe msimamizi aifungue upya.", hOk: "Sasa wewe ni mratibu.",
     tTitle: "Ratiba ya kutuma", tBook: "Kitabu", tCopy: "Nakili", tDone: "Imenakiliwa. Sasa ibandike kwenye WhatsApp.", tFail: "Haikunakiliwa. Bonyeza na ushikilie maandishi, kisha nakili.",
@@ -190,27 +190,15 @@ async function readJoins() {
 function joinsCard(list, t) {
   return `<div class="card"><h2>${t.jList} (${list.length})</h2>${list.length ? list.map(j => `<p><b>${esc(j.name)}</b> <small>${when(j.at)}</small>${joinsNew.has(j.key) ? ` <small style="color:#c8141b;font-weight:700">${t.jNew}</small>` : ""}<br><a href="https://wa.me/${esc(j.phone.replace(/\D/g, ""))}" target="_blank" rel="noopener">${esc(j.phone)}</a> <button data-m="joindel" data-k="${esc(j.id)}" class="link">${t.jDone}</button></p>`).join("") : `<p>${t.jNone}</p>`}</div>`;
 }
+// joining: a link to the newcomers' WhatsApp group, where an admin approves each person. The app saves nothing.
+const GROUP_LINK = "https://chat.whatsapp.com/I1wvlBHeyXGHPJEyqIMK4w";
 window.gbsJoin = l => {
   const box = document.getElementById("join");
   if (!box) return;
-  const t = T[l], field = 'style="width:100%;box-sizing:border-box;font:inherit;padding:8px;margin-bottom:6px;border:1px solid #ccd;border-radius:8px"';
+  const t = T[l];
   box.innerHTML = `<div class="card"><h2>${t.jTitle}</h2><p>${t.jText}</p><p><b>${t.jNote}</b></p>
-    <input id="jn" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}"><input id="jp" ${field} type="tel" maxlength="20" placeholder="${t.jPhone}">
-    <button id="jsend" style="width:100%;font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#c8141b;color:#fff">${t.jSend}</button><p id="jmsg" role="status" style="font-weight:600"></p><p><small>${t.jPrivate}</small></p></div>`;
+    <a href="${GROUP_LINK}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-weight:700;padding:12px;border-radius:8px;background:#c8141b;color:#fff">${t.jSend}</a><p><small>${t.jPrivate}</small></p></div>`;
 };
-document.addEventListener("click", async e => {
-  if (e.target.id !== "jsend") return;
-  const button = e.target, t = T[document.documentElement.lang === "sw" ? "sw" : "en"];
-  const name = document.getElementById("jn").value.trim(), phone = phoneNumber(document.getElementById("jp").value);
-  const say = text => { document.getElementById("jmsg").textContent = text };
-  if (!name || !phone) return say(t.jBad);
-  button.disabled = true; say(t.loading);
-  try {
-    await start();
-    await F.setDoc(F.doc(db, "joins", auth.currentUser.uid), { name, phone, at: F.serverTimestamp() });
-    say(t.jOk);
-  } catch (x) { console.error(x); button.disabled = false; say(t.fail) }
-});
 
 // admin only: one book's timetable as a WhatsApp message (always Swahili, like the groups)
 const MONTHS = ["JANUARI", "FEBRUARI", "MACHI", "APRILI", "MEI", "JUNI", "JULAI", "AGOSTI", "SEPTEMBA", "OKTOBA", "NOVEMBA", "DESEMBA"];
@@ -362,7 +350,7 @@ function render() {
   if (state === "join") html += card(t.title, `<p>${t.code}</p><input id="code" ${field} autocomplete="off"><button class="opt" data-m="join">${t.join}</button>`);
   if (state === "list") {
     if (asking && !signedInGoogle() && !isStaff()) html += card(t.hTitle, `<p>${t.hAsk}</p><input id="hcode" ${field} autocomplete="off" autocapitalize="characters" placeholder="GBS-..."><button class="opt" data-m="redeem">${t.join}</button>`);
-    if (isMod() && joins) html += joinsCard(joins, t);
+    if (isMod() && joins && joins.length) html += joinsCard(joins, t);
     if (isMod()) html += helpersCard(t);
     if (isStaff()) html += timetableCard(t);
     if (isMod() && stats) html += visitorCard(stats, t);
