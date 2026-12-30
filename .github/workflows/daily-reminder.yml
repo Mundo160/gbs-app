@@ -106,10 +106,12 @@ jobs:
                   if when <= now + datetime.timedelta(minutes=5):
                       continue
                   wanted += 1
+                  # recap days get their own key, so 2/1 can be booked again after the old ones were cancelled
+                  mark = "-recap" if text.startswith("Leo ni siku ya marudio") else ""
                   extra = {
                       "send_after": when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                       # the same day and hour can only be booked once
-                      "idempotency_key": str(uuid.uuid5(uuid.NAMESPACE_URL, f"gbs-{key}-{hour}")),
+                      "idempotency_key": str(uuid.uuid5(uuid.NAMESPACE_URL, f"gbs-{key}-{hour}{mark}")),
                   }
                   failed += not post(key, hello + "\n" + text, extra)
 
