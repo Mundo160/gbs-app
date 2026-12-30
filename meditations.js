@@ -16,6 +16,7 @@ const T = {
     jTitle: "Join our WhatsApp groups", jText: "We read and discuss the Bible together every day in our WhatsApp groups.", jNote: "Please note: Kiswahili is mostly used in the groups.",
     jPhone: "WhatsApp number (07...)", jSend: "Ask to join", jPrivate: "Only the GBS admin can see your name and number. They are used only to add you to a group.",
     jOk: "Thank you. The admin will contact you on WhatsApp.", jBad: "Write your name and a correct WhatsApp number.", jList: "Join requests", jNone: "No requests waiting.", jNew: "New", jDone: "Remove", jNews: "New join requests",
+    hTitle: "Coordinators", hOne: "Coordinator", hMake: "Create a code", hHelp: "Each code works on one phone, every day, with no end date. The coordinator opens Reflect, taps Coordinator sign in and enters it. For a new phone, tap Reset.", hUsed: "In use", hFree: "Not used yet", hReset: "Reset", coIn: "Coordinator sign in", coOut: "Sign out coordinator", hAsk: "Enter the coordinator code you were given", hBad: "That code is not correct, or it is in use on another phone. Ask the admin to reset it.", hOk: "You are now a coordinator.",
     tTitle: "Timetable to share", tBook: "Book", tCopy: "Copy", tDone: "Copied. Now paste it in WhatsApp.", tFail: "Could not copy. Press and hold the text, then copy.",
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
@@ -28,6 +29,7 @@ const T = {
     jTitle: "Jiunge na vikundi vyetu vya WhatsApp", jText: "Tunasoma na kujadili Biblia pamoja kila siku kwenye vikundi vyetu vya WhatsApp.", jNote: "Zingatia: kwenye vikundi tunatumia zaidi Kiswahili.",
     jPhone: "Namba ya WhatsApp (07...)", jSend: "Omba kujiunga", jPrivate: "Msimamizi wa GBS pekee ndiye atakayeona jina na namba yako. Zitatumika kukuunganisha na kikundi tu.",
     jOk: "Asante. Msimamizi atawasiliana nawe kwa WhatsApp.", jBad: "Andika jina lako na namba sahihi ya WhatsApp.", jList: "Maombi ya kujiunga", jNone: "Hakuna maombi yanayosubiri.", jNew: "Jipya", jDone: "Ondoa", jNews: "Maombi mapya ya kujiunga",
+    hTitle: "Waratibu", hOne: "Mratibu", hMake: "Tengeneza namba ya siri", hHelp: "Kila namba inatumika kwenye simu moja, kila siku, bila mwisho. Mratibu afungue Tafakari, abonyeze Ingia kama mratibu na aiweke. Akibadilisha simu, bonyeza Fungua upya.", hUsed: "Inatumika", hFree: "Haijatumika", hReset: "Fungua upya", coIn: "Ingia kama mratibu", coOut: "Ondoka uratibu", hAsk: "Weka namba ya siri ya mratibu uliyopewa", hBad: "Namba hiyo si sahihi, au inatumika kwenye simu nyingine. Mwombe msimamizi aifungue upya.", hOk: "Sasa wewe ni mratibu.",
     tTitle: "Ratiba ya kutuma", tBook: "Kitabu", tCopy: "Nakili", tDone: "Imenakiliwa. Sasa ibandike kwenye WhatsApp.", tFail: "Haikunakiliwa. Bonyeza na ushikilie maandishi, kisha nakili.",
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
@@ -36,10 +38,12 @@ const T = {
     used: "Kurasa zinazotumika zaidi (siku 7)", tabs: ["Leo", "Ratiba", "Masomo", "Maswali", "Tafakari", "Kuhusu"], usedNote: "Mara ambazo simu zilifungua ukurasa, mara moja kwa siku." }
 };
 
-let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, writing = {}, note = "", mod = false, stats = null, joins = null, joinsNew = new Set();
+let F, A, db, auth, lang = "en", state = "loading", posts = [], reported = new Set(), open = {}, writing = {}, note = "", mod = false, helper = false, invites = [], myCode = "", asking = false, stats = null, joins = null, joinsNew = new Set();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get: k => { try { return localStorage.getItem(k) || "" } catch (e) { return "" } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
-const isMod = () => mod;
+const isMod = () => mod; // the main moderator
+const isStaff = () => mod || helper; // main moderator or a helper
+const signedInGoogle = () => auth.currentUser.providerData.length > 0;
 const when = at => at ? at.toDate().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
 
 let started;
@@ -56,12 +60,18 @@ function start() {
 
 async function load() {
   await start();
-  // the rules let only the moderator read reports, so no email address is needed in this file
-  mod = false; reported = new Set();
-  if (auth.currentUser.providerData.length) {
-    try { reported = new Set((await F.getDocs(F.collection(db, "reports"))).docs.map(d => d.data().post)); mod = true }
-    catch (e) { if (e.code !== "permission-denied") throw e }
-  }
+  // the rules let only the main moderator read the codes, so no email address is needed in this file
+  mod = false; helper = false; invites = []; myCode = ""; reported = new Set();
+  const denied = e => { if (e.code !== "permission-denied") throw e };
+  if (signedInGoogle()) {
+    try { invites = (await F.getDocs(F.collection(db, "invites"))).docs.map(d => ({ code: d.id, uid: d.data().uid || "", no: d.data().no || 0 })).sort((a, b) => a.no - b.no); mod = true } catch (e) { denied(e) }
+  } else try {
+    // a coordinator needs no account: their code is locked to this phone
+    const mine = await F.getDoc(F.doc(db, "helpers", auth.currentUser.uid));
+    myCode = mine.exists() ? mine.data().code : "";
+    helper = !!myCode && store.get("gbs-code") === myCode;
+  } catch (e) { denied(e) }
+  if (isStaff()) reported = new Set((await F.getDocs(F.collection(db, "reports"))).docs.map(d => d.data().post));
   const snap = await F.getDocs(F.query(F.collection(db, "posts"), F.orderBy("at", "desc"), F.limit(50)));
   posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   // comments show under their post straight away
@@ -245,6 +255,23 @@ document.addEventListener("click", async e => {
   document.getElementById("ttmsg").textContent = ok ? t.tDone : t.tFail;
 });
 
+// helper codes: GBS, a Bible book and six random characters; each one works once
+function newCode() {
+  const pick = list => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
+  const book = pick(Object.values(BOOKS))[1].toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return `GBS-${book}-${Array.from({ length: 6 }, () => pick("ABCDEFGHJKMNPQRSTUVWXYZ23456789")).join("")}`;
+}
+const codeText = c => `<code style="user-select:all;font-size:15px">${esc(c)}</code>`;
+const copyButton = (c, t) => `<button data-m="codecopy" data-k="${esc(c)}" class="link">${t.tCopy}</button>`;
+// Coordinator 1, 2, 3...: the number is saved with the code; a new code takes the lowest free number
+const coName = (t, no) => no ? `<b>${t.hOne} ${no}</b><br>` : "";
+const nextNo = () => { let n = 1; while (invites.some(c => c.no === n)) n++; return n };
+function helpersCard(t) {
+  const button = (m, c, label) => `<button data-m="${m}" data-k="${esc(c)}" class="link">${label}</button>`;
+  return `<div class="card"><h2>${t.hTitle} (${invites.filter(c => c.uid).length})</h2><button data-m="invite" class="opt">${t.hMake}</button><p><small>${t.hHelp}</small></p>
+    ${invites.map(c => `<p>${coName(t, c.no)}${codeText(c.code)} <small>${c.uid ? t.hUsed : t.hFree}</small><br>${copyButton(c.code, t)}${c.uid ? button("codereset", c.code, t.hReset) : ""}${button("codedel", c.code, t.del)}</p>`).join("")}</div>`;
+}
+
 async function loadComments(id) {
   const snap = await F.getDocs(F.query(F.collection(db, "posts", id, "comments"), F.orderBy("at", "asc"), F.limit(100)));
   open[id] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -319,7 +346,7 @@ function entry(x, key) {
   const mine = x.uid === auth.currentUser.uid;
   return `<p><b>${esc(x.name)}</b> <small>${when(x.at)}</small>${reported.has(key) ? ` <small style="color:#c8141b">&#9873; ${T[lang].reported}</small>` : ""}</p>
   <p style="white-space:pre-wrap">${esc(x.text)}</p>
-  <p>${mine || isMod() ? `<button data-m="del" data-k="${key}" class="link">${T[lang].del}</button>` : ""}${mine ? "" : `<button data-m="report" data-k="${key}" class="link">${T[lang].report}</button>`}</p>`;
+  <p>${mine || isStaff() ? `<button data-m="del" data-k="${key}" class="link">${T[lang].del}</button>` : ""}${mine ? "" : `<button data-m="report" data-k="${key}" class="link">${T[lang].report}</button>`}</p>`;
 }
 
 function render() {
@@ -334,8 +361,10 @@ function render() {
   if (state === "loading") html += card(t.title, `<p>${t.loading}</p>`);
   if (state === "join") html += card(t.title, `<p>${t.code}</p><input id="code" ${field} autocomplete="off"><button class="opt" data-m="join">${t.join}</button>`);
   if (state === "list") {
+    if (asking && !signedInGoogle() && !isStaff()) html += card(t.hTitle, `<p>${t.hAsk}</p><input id="hcode" ${field} autocomplete="off" autocapitalize="characters" placeholder="GBS-..."><button class="opt" data-m="redeem">${t.join}</button>`);
     if (isMod() && joins) html += joinsCard(joins, t);
-    if (isMod()) html += timetableCard(t);
+    if (isMod()) html += helpersCard(t);
+    if (isStaff()) html += timetableCard(t);
     if (isMod() && stats) html += visitorCard(stats, t);
     html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
@@ -345,7 +374,11 @@ function render() {
       ${writing[p.id] ? `<input id="cn-${p.id}" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}"><textarea id="c-${p.id}" ${field} rows="2" maxlength="1000" placeholder="${t.comment}"></textarea><button class="opt" data-m="comment" data-k="${p.id}">${t.send}</button><p id="cm-${p.id}" style="color:#c8141b;font-weight:600"></p>`
         : `<button data-m="open" data-k="${p.id}" class="link">&#128172; ${t.comment}</button>`}</div>`).join("") : `<p class="note">${t.none}</p>`;
   }
-  if (auth && state !== "loading") html += `<button data-m="${isMod() ? "out" : "mod"}" class="link">${isMod() ? t.out : t.mod}</button>`;
+  if (auth && state !== "loading") {
+    const link = (m, label) => `<button data-m="${m}" class="link">${label}</button>`;
+    // a coordinator must not use Google sign-in here: it would unlock their code from this phone
+    html += signedInGoogle() ? link("out", t.out) : helper ? link("coout", t.coOut) : link("cocode", t.coIn) + (myCode ? "" : link("mod", t.mod));
+  }
   box.innerHTML = html;
 }
 
@@ -367,6 +400,7 @@ document.addEventListener("click", async e => {
   if (!m || !e.target.closest("#med")) return;
   if (m === "react") return react(e.target);
   if (m === "share") return share(k);
+  if (m === "codecopy") return navigator.clipboard.writeText(k).then(() => { e.target.textContent = "\u2713" }, () => alert(k));
   if (m === "comment") return sendComment(e.target, k);
   const uid = () => auth.currentUser.uid;
   if (m === "mod") {
@@ -392,10 +426,41 @@ document.addEventListener("click", async e => {
     } else if (m === "open") {
       writing[k] = true;
       await loadComments(k);
+    } else if (m === "invite") {
+      await F.setDoc(F.doc(db, "invites", newCode()), { at: F.serverTimestamp(), no: nextNo() });
+      await load();
+    } else if (m === "codedel" || m === "codereset") {
+      // Reset frees the code for another phone; Delete ends it
+      if (!confirm(t.sure)) return;
+      const code = invites.find(c => c.code === k);
+      if (code?.uid) await F.deleteDoc(F.doc(db, "helpers", code.uid));
+      if (m === "codedel") await F.deleteDoc(F.doc(db, "invites", k));
+      else await F.updateDoc(F.doc(db, "invites", k), { uid: "" });
+      await load();
+    } else if (m === "cocode") {
+      asking = true;
+    } else if (m === "coout") {
+      // only forget the code; the phone keeps its identity so the same code works again
+      store.set("gbs-code", ""); asking = false;
+      await load();
+    } else if (m === "redeem") {
+      // the first time, saving the coordinator and locking the code to this phone happen together
+      const code = document.getElementById("hcode").value.trim().toUpperCase().replace(/\s+/g, "");
+      if (!/^GBS-[A-Z0-9]+-[A-Z0-9]{6}$/.test(code)) { note = t.hBad; return }
+      if (myCode) { if (code !== myCode) { note = t.hBad; return } }
+      else {
+        const batch = F.writeBatch(db);
+        batch.set(F.doc(db, "helpers", uid()), { code, at: F.serverTimestamp() });
+        batch.update(F.doc(db, "invites", code), { uid: uid() });
+        try { await batch.commit() } catch (x) { if (["permission-denied", "not-found"].includes(x.code)) { note = t.hBad; return } throw x }
+      }
+      store.set("gbs-code", code); asking = false;
+      await load();
+      note = t.hOk;
     } else if (m === "del") {
       if (!confirm(t.sure)) return;
       const [p, c] = k.split("/");
-      if (!c && isMod()) { await loadComments(p); for (const x of open[p]) await F.deleteDoc(ref(p + "/" + x.id)) }
+      if (!c && isStaff()) { await loadComments(p); for (const x of open[p]) await F.deleteDoc(ref(p + "/" + x.id)) }
       await F.deleteDoc(ref(k));
       if (!c) delete open[p];
       await load();
