@@ -394,7 +394,8 @@ window.gbsMed = l => { lang = l; render(); if (state !== "list" && state !== "jo
 const nameNow = () => { const n = document.getElementById("who").value.trim(); if (n) store.set("gbs-name", n); return n };
 const ref = key => { const [p, c] = key.split("/"); return c ? F.doc(db, "posts", p, "comments", c) : F.doc(db, "posts", p) };
 
-document.addEventListener("input", e => { if (e.target.id === "msg") store.set("gbs-draft", e.target.value) });
+// the name is remembered as it is typed, so deleting it also sticks
+document.addEventListener("input", e => { if (e.target.id === "msg") store.set("gbs-draft", e.target.value); if (e.target.id === "who") store.set("gbs-name", e.target.value.trim()) });
 document.addEventListener("click", async e => {
   const m = e.target.dataset?.m, k = e.target.dataset?.k, t = T[lang];
   if (!m || !e.target.closest("#med")) return;
