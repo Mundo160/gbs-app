@@ -16,6 +16,7 @@ const T = {
     jTitle: "Join our WhatsApp groups", jText: "We read and discuss the Bible together every day in our WhatsApp groups.", jNote: "Please note: Kiswahili is mostly used in the groups.",
     jPhone: "WhatsApp number (07...)", jSend: "Ask to join", jPrivate: "Only the GBS admin can see your name and number. They are used only to add you to a group.",
     jOk: "Thank you. The admin will contact you on WhatsApp.", jBad: "Write your name and a correct WhatsApp number.", jList: "Join requests", jNone: "No requests waiting.", jNew: "New", jDone: "Remove", jNews: "New join requests",
+    tTitle: "Timetable to share", tBook: "Book", tCopy: "Copy", tDone: "Copied. Now paste it in WhatsApp.", tFail: "Could not copy. Press and hold the text, then copy.",
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your name and your message first.",
     fail: "That did not work. Check your internet and try again.", care: "Anyone who has the app can read this. Please do not share private matters.",
@@ -27,6 +28,7 @@ const T = {
     jTitle: "Jiunge na vikundi vyetu vya WhatsApp", jText: "Tunasoma na kujadili Biblia pamoja kila siku kwenye vikundi vyetu vya WhatsApp.", jNote: "Zingatia: kwenye vikundi tunatumia zaidi Kiswahili.",
     jPhone: "Namba ya WhatsApp (07...)", jSend: "Omba kujiunga", jPrivate: "Msimamizi wa GBS pekee ndiye atakayeona jina na namba yako. Zitatumika kukuunganisha na kikundi tu.",
     jOk: "Asante. Msimamizi atawasiliana nawe kwa WhatsApp.", jBad: "Andika jina lako na namba sahihi ya WhatsApp.", jList: "Maombi ya kujiunga", jNone: "Hakuna maombi yanayosubiri.", jNew: "Jipya", jDone: "Ondoa", jNews: "Maombi mapya ya kujiunga",
+    tTitle: "Ratiba ya kutuma", tBook: "Kitabu", tCopy: "Nakili", tDone: "Imenakiliwa. Sasa ibandike kwenye WhatsApp.", tFail: "Haikunakiliwa. Bonyeza na ushikilie maandishi, kisha nakili.",
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika jina lako na ujumbe wako kwanza.",
     fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Kila mwenye programu hii anaweza kusoma. Tafadhali usiandike mambo ya siri.",
@@ -200,6 +202,49 @@ document.addEventListener("click", async e => {
   } catch (x) { console.error(x); button.disabled = false; say(t.fail) }
 });
 
+// admin only: one book's timetable as a WhatsApp message (always Swahili, like the groups)
+const MONTHS = ["JANUARI", "FEBRUARI", "MACHI", "APRILI", "MEI", "JUNI", "JULAI", "AGOSTI", "SEPTEMBA", "OKTOBA", "NOVEMBA", "DESEMBA"];
+let timetableBook = "";
+function timetableText(plan, books, code) {
+  const first = plan.findIndex(e => e[2] === code);
+  let last = first;
+  plan.forEach((e, i) => { if (e[2] === code) last = i });
+  while (plan[last + 1] && !plan[last + 1][1]) last++; // the prayer day that closes the book
+  const lines = ["*GRAEDY BIBLE STUDY-GBS*", `*\u{1F58A}\uFE0F\u{1F4D6}\u{1F4DA}RATIBA YA USOMAJI WA KITABU CHA ${books[code][1].toUpperCase()}*`];
+  let month = "";
+  for (const e of plan.slice(first, last + 1)) {
+    const m = e[0].slice(0, 7);
+    if (m !== month) { month = m; lines.push("", `*${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}*`) }
+    const what = !e[1] ? "Maombi" : e[1] === "R" ? "Marudio" : "Sura ya " + e[1].split("&").map(c => c.trim().padStart(2, "0")).join(" & ");
+    lines.push(`Tar ${e[0].slice(8)} ${what}`);
+  }
+  lines.push("", "*GBS-JIFUNZE KWA KUANDIKA*");
+  return lines.join("\n");
+}
+function timetableCard(t) {
+  const now = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10); // Tanzania date
+  const codes = [...new Set(PLAN.filter(e => e[2]).map(e => e[2]))];
+  const current = (PLAN.find(e => e[0] >= now && e[2]) || [])[2] || codes[codes.length - 1];
+  const code = codes.includes(timetableBook) ? timetableBook : current;
+  const name = c => BOOKS[c][document.documentElement.lang === "sw" ? 1 : 0];
+  return `<div class="card"><h2>${t.tTitle}</h2><label>${t.tBook} <select id="ttbook" style="font:inherit;padding:6px">${codes.map(c => `<option value="${c}" ${c === code ? "selected" : ""}>${esc(name(c))}</option>`).join("")}</select></label>
+    <textarea id="tttext" readonly rows="10" style="width:100%;box-sizing:border-box;font:inherit;margin:8px 0;padding:8px">${esc(timetableText(PLAN, BOOKS, code))}</textarea>
+    <button id="ttcopy" style="width:100%;font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#c8141b;color:#fff">${t.tCopy}</button><p id="ttmsg" role="status" style="font-weight:600"></p></div>`;
+}
+document.addEventListener("change", e => {
+  if (e.target.id !== "ttbook") return;
+  timetableBook = e.target.value;
+  document.getElementById("tttext").value = timetableText(PLAN, BOOKS, timetableBook);
+  document.getElementById("ttmsg").textContent = "";
+});
+document.addEventListener("click", async e => {
+  if (e.target.id !== "ttcopy") return;
+  const t = T[document.documentElement.lang === "sw" ? "sw" : "en"], box = document.getElementById("tttext");
+  let ok = true;
+  try { await navigator.clipboard.writeText(box.value) } catch (x) { box.select(); ok = document.execCommand("copy") }
+  document.getElementById("ttmsg").textContent = ok ? t.tDone : t.tFail;
+});
+
 async function loadComments(id) {
   const snap = await F.getDocs(F.query(F.collection(db, "posts", id, "comments"), F.orderBy("at", "asc"), F.limit(100)));
   open[id] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -290,6 +335,7 @@ function render() {
   if (state === "join") html += card(t.title, `<p>${t.code}</p><input id="code" ${field} autocomplete="off"><button class="opt" data-m="join">${t.join}</button>`);
   if (state === "list") {
     if (isMod() && joins) html += joinsCard(joins, t);
+    if (isMod()) html += timetableCard(t);
     if (isMod() && stats) html += visitorCard(stats, t);
     html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
