@@ -58,6 +58,8 @@ jobs:
                   return None
               if not entry[1]:
                   return "Leo ni siku ya maombi.\nToday is prayer day."
+              if entry[1] == "R":
+                  return f"Leo ni siku ya marudio: {books[entry[2]][1]}.\nToday is recap day: {books[entry[2]][0]}."
               msg = days.get(key, ["", "", "", ""])
               sw = f"Somo la leo: {books[entry[2]][1]} {entry[1]}. {msg[3]}".strip()
               en = f"Today's reading: {books[entry[2]][0]} {entry[1]}. {msg[2]}".strip()
