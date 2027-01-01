@@ -21,7 +21,7 @@ const T = {
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your message first.",
     fail: "That did not work. Check your internet and try again.", care: "Anyone who has the app can read this. Please do not share private matters.",
-    visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other", byDate: "Choose dates", usedToday: "Most used tabs today", noTaps: "No tabs opened yet today.", from: "From", to: "To", show: "Show", date: "Date", total: "Total", phones: "Different phones", visitsN: "Visits", noVisits: "No visits on these dates.",
+    visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other", byDate: "Choose dates", sTitle: "Share this app", sText: "Invite a friend to read and reflect with us.", sBtn: "Share the app", sCopied: "Link copied. Paste it in a message to your friend.", sMsg: "Join me in reading the Bible with the Graedy Bible Study app. It is free, in Kiswahili and English.", fTitle: "Send us your thoughts", fText: "Tell us about a problem or an idea. Only the GBS leader can read it.", fPh: "Write here...", fSend: "Send", fThanks: "Thank you. We have received your message.", fNeed: "Write your message first.", fList: "Private feedback", fNone: "No feedback yet.", fDone: "Delete", usedToday: "Most used tabs today", noTaps: "No tabs opened yet today.", from: "From", to: "To", show: "Show", date: "Date", total: "Total", phones: "Different phones", visitsN: "Visits", noVisits: "No visits on these dates.",
     used: "Most used tabs (last 7 days)", tabs: ["Today", "Plan", "Lessons", "Quiz", "Reflect", "About"], usedNote: "Number of times a phone opened the tab, counted once a day." },
   sw: { title: "Tushirikishe tafakari yako", name: "Jina lako (si lazima)", anon: "Mwana GBS", nameTip: "Si lazima kuandika jina. Usiandike jina kamili wala namba ya simu.", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
@@ -34,7 +34,7 @@ const T = {
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika ujumbe wako kwanza.",
     fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Kila mwenye programu hii anaweza kusoma. Tafadhali usiandike mambo ya siri.",
-    visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine", byDate: "Chagua tarehe", usedToday: "Kurasa zinazotumika zaidi leo", noTaps: "Bado hakuna ukurasa uliofunguliwa leo.", from: "Kuanzia", to: "Hadi", show: "Onyesha", date: "Tarehe", total: "Jumla", phones: "Simu tofauti", visitsN: "Matembezi", noVisits: "Hakuna waliotembelea tarehe hizi.",
+    visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine", byDate: "Chagua tarehe", sTitle: "Shirikisha app hii", sText: "Mwalike rafiki asome na kutafakari pamoja nasi.", sBtn: "Shirikisha app", sCopied: "Link imenakiliwa. Ibandike kwenye ujumbe kwa rafiki yako.", sMsg: "Ungana nami kusoma Biblia kwa app ya Graedy Bible Study. Ni bure, kwa Kiswahili na Kiingereza.", fTitle: "Tutumie maoni yako", fText: "Tueleze tatizo au wazo. Ni kiongozi wa GBS tu anayeweza kusoma.", fPh: "Andika hapa...", fSend: "Tuma", fThanks: "Asante. Tumepokea ujumbe wako.", fNeed: "Andika ujumbe wako kwanza.", fList: "Maoni ya faragha", fNone: "Bado hakuna maoni.", fDone: "Futa", usedToday: "Kurasa zinazotumika zaidi leo", noTaps: "Bado hakuna ukurasa uliofunguliwa leo.", from: "Kuanzia", to: "Hadi", show: "Onyesha", date: "Tarehe", total: "Jumla", phones: "Simu tofauti", visitsN: "Matembezi", noVisits: "Hakuna waliotembelea tarehe hizi.",
     used: "Kurasa zinazotumika zaidi (siku 7)", tabs: ["Leo", "Ratiba", "Masomo", "Maswali", "Tafakari", "Kuhusu"], usedNote: "Mara ambazo simu zilifungua ukurasa, mara moja kwa siku." }
 };
 
@@ -83,6 +83,7 @@ async function load() {
   // if the counter cannot be read, the meditations still show
   stats = mod ? await countVisits().catch(e => { console.error(e); return null }) : null;
   joins = mod ? await readJoins().catch(e => { console.error(e); return null }) : null;
+  feedback = mod ? await readFeedback().catch(e => { console.error(e); return null }) : null;
   store.set("gbs-mod", mod ? "1" : "");
   if (joins && document.getElementById("med")) { const old = seenJoins(); joinsNew = new Set(joins.map(j => j.key).filter(k => !old.has(k))); store.set("gbs-joins-seen", JSON.stringify(joins.map(j => j.key))) }
   state = "list";
@@ -190,6 +191,43 @@ async function readJoins() {
 function joinsCard(list, t) {
   return `<div class="card"><h2>${t.jList} (${list.length})</h2>${list.length ? list.map(j => `<p><b>${esc(j.name)}</b> <small>${when(j.at)}</small>${joinsNew.has(j.key) ? ` <small style="color:#c8141b;font-weight:700">${t.jNew}</small>` : ""}<br><a href="https://wa.me/${esc(j.phone.replace(/\D/g, ""))}" target="_blank" rel="noopener">${esc(j.phone)}</a> <button data-m="joindel" data-k="${esc(j.id)}" class="link">${t.jDone}</button></p>`).join("") : `<p>${t.jNone}</p>`}</div>`;
 }
+// share the app, and send a private note that only the moderator can read
+let fbDraft = "", fbNote = "", feedback = null;
+function extraCards(t) {
+  const btn = 'style="width:100%;font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#c8141b;color:#fff"';
+  return `<div class="card"><h2>${t.sTitle}</h2><p>${t.sText}</p><button ${btn} data-g="share">${t.sBtn}</button><p id="smsg"></p></div>
+  <div class="card"><h2>${t.fTitle}</h2><p>${t.fText}</p><textarea id="fb" rows="4" maxlength="1000" placeholder="${t.fPh}" style="width:100%;font:inherit;padding:8px;margin-bottom:6px;border:1px solid #ccd;border-radius:8px">${esc(fbDraft)}</textarea><button ${btn} data-g="feedback">${t.fSend}</button><p id="fmsg" style="font-weight:600">${esc(fbNote)}</p></div>`;
+}
+document.addEventListener("input", e => { if (e.target.id === "fb") { fbDraft = e.target.value; fbNote = "" } });
+document.addEventListener("click", async e => {
+  const g = e.target.dataset?.g;
+  if (!g) return;
+  const t = T[document.documentElement.lang === "sw" ? "sw" : "en"];
+  const say = (id, text) => { const p = document.getElementById(id); if (p) p.textContent = text };
+  if (g === "share") {
+    const url = location.origin + location.pathname;
+    if (navigator.share) return navigator.share({ title: "Graedy Bible Study", text: t.sMsg, url }).catch(() => {});
+    return navigator.clipboard.writeText(t.sMsg + "\n" + url).then(() => say("smsg", t.sCopied), () => say("smsg", url));
+  }
+  const text = fbDraft.trim();
+  if (!text) return say("fmsg", t.fNeed);
+  e.target.disabled = true;
+  try {
+    await start();
+    await F.addDoc(F.collection(db, "feedback"), { text, uid: auth.currentUser.uid, at: F.serverTimestamp() });
+    fbDraft = ""; fbNote = t.fThanks; document.getElementById("fb").value = ""; say("fmsg", fbNote);
+  } catch (x) { console.error(x); say("fmsg", t.fail) }
+  e.target.disabled = false;
+});
+
+async function readFeedback() {
+  const snap = await F.getDocs(F.query(F.collection(db, "feedback"), F.orderBy("at", "desc"), F.limit(100)));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+function feedbackCard(list, t) {
+  return `<div class="card"><h2>${t.fList} (${list.length})</h2>${list.length ? list.map(f => `<p style="white-space:pre-wrap;margin-bottom:2px">${esc(f.text)}</p><p style="margin-top:0"><small>${when(f.at)}</small> <button data-m="fbdel" data-k="${esc(f.id)}" class="link">${t.fDone}</button></p>`).join("") : `<p>${t.fNone}</p>`}</div>`;
+}
+
 // joining: a link to the newcomers' WhatsApp group, where an admin approves each person. The app saves nothing.
 const GROUP_LINK = "https://chat.whatsapp.com/I1wvlBHeyXGHPJEyqIMK4w";
 window.gbsJoin = l => {
@@ -197,7 +235,7 @@ window.gbsJoin = l => {
   if (!box) return;
   const t = T[l];
   box.innerHTML = `<div class="card"><h2>${t.jTitle}</h2><p>${t.jText}</p><p><b>${t.jNote}</b></p>
-    <a href="${GROUP_LINK}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-weight:700;padding:12px;border-radius:8px;background:#c8141b;color:#fff">${t.jSend}</a><p><small>${t.jPrivate}</small></p></div>`;
+    <a href="${GROUP_LINK}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-weight:700;padding:12px;border-radius:8px;background:#c8141b;color:#fff">${t.jSend}</a><p><small>${t.jPrivate}</small></p></div>` + extraCards(t);
 };
 
 // admin only: one book's timetable as a WhatsApp message (always Swahili, like the groups)
@@ -387,6 +425,7 @@ function render() {
   if (state === "list") {
     if (asking && !signedInGoogle() && !isStaff()) html += card(t.hTitle, `<p>${t.hAsk}</p><input id="hcode" ${field} autocomplete="off" autocapitalize="characters" placeholder="GBS-..."><button class="opt" data-m="redeem">${t.join}</button>`);
     if (isMod() && joins && joins.length) html += joinsCard(joins, t);
+    if (isMod() && feedback) html += feedbackCard(feedback, t);
     if (isMod()) html += helpersCard(t);
     if (isStaff()) html += timetableCard(t);
     if (isMod() && stats) html += visitorCard(stats, t);
@@ -425,6 +464,7 @@ document.addEventListener("click", async e => {
   if (!m || !e.target.closest("#med")) return;
   if (m === "react") return react(e.target);
   if (m === "share") return share(k);
+  if (m === "fbdel") return confirm(t.sure) ? run(async () => { await F.deleteDoc(F.doc(db, "feedback", k)); feedback = await readFeedback() }) : undefined;
   if (m === "range") {
     const from = document.getElementById("vfrom").value, to = document.getElementById("vto").value;
     return from && to ? run(() => loadRange(from, to)) : undefined;
