@@ -1,0 +1,103 @@
+name: Notify about new Reflect posts
+
+# Once an hour: if someone posted in Reflect since the last notice, send ONE pop-up to everyone
+# who allowed reminders. Nothing is sent at night (21:00 to 6:00 Tanzania time); it waits for morning.
+# The pop-up never contains the post or the writer's name.
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:        # the "Run workflow" button
+
+permissions:
+  contents: write           # only to save reflect-last.txt
+
+concurrency:
+  group: reflect-notify
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look for new posts
+        env:
+          KEY: ${{ secrets.ONESIGNAL_API_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import datetime, json, os, sys, urllib.request, uuid
+
+          FIREBASE_KEY = "AIzaSyBkJY-AVwPCG9LgIF9gD0c65e4iYirQQ8c"   # public, the same one the app uses
+          PROJECT = "gbs-app-4551d"
+          APP_ID = "684a70b6-97e0-49b6-84ce-8f5cc3be5d9e"
+          STATE = "reflect-last.txt"
+
+          def call(url, body, headers={}):
+              request = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                               headers={"Content-Type": "application/json", **headers})
+              return json.load(urllib.request.urlopen(request, timeout=30))
+
+          def save(stamp):
+              open(STATE, "w").write(stamp + "\n")
+
+          zone = datetime.timezone(datetime.timedelta(hours=3))
+          now = datetime.datetime.now(zone)
+
+          if not os.path.exists(STATE):
+              save(now.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+              print("First run: starting from now, nothing sent.")
+              sys.exit(0)
+          if not 6 <= now.hour < 21:
+              print("Night time: waiting for morning.")
+              sys.exit(0)
+
+          last = open(STATE).read().strip()
+          accounts = "https://identitytoolkit.googleapis.com/v1/accounts:"
+          token = call(accounts + "signUp?key=" + FIREBASE_KEY, {"returnSecureToken": True})["idToken"]
+          try:
+              rows = call(
+                  f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents:runQuery",
+                  {"structuredQuery": {
+                      "from": [{"collectionId": "posts"}],
+                      "where": {"fieldFilter": {"field": {"fieldPath": "at"}, "op": "GREATER_THAN",
+                                                "value": {"timestampValue": last}}},
+                      "orderBy": [{"field": {"fieldPath": "at"}, "direction": "ASCENDING"}],
+                      "limit": 100}},
+                  {"Authorization": "Bearer " + token})
+          finally:
+              call(accounts + "delete?key=" + FIREBASE_KEY, {"idToken": token})   # leave no account behind
+
+          times = [r["document"]["fields"]["at"]["timestampValue"] for r in rows if "document" in r]
+          if not times:
+              print("No new posts.")
+              sys.exit(0)
+
+          newest, count = times[-1], len(times)
+          if count == 1:
+              text = "Kuna ujumbe mpya kwenye Tafakari.\nThere is a new post in Reflect."
+          else:
+              text = f"Kuna ujumbe mpya {count} kwenye Tafakari.\nThere are {count} new posts in Reflect."
+          reply = call("https://api.onesignal.com/notifications", {
+              "app_id": APP_ID,
+              "target_channel": "push",
+              "filters": [{"field": "session_count", "relation": ">", "value": "0"}],
+              "headings": {"en": "Graedy Bible Study"},
+              "contents": {"en": text},
+              "url": "https://mundo160.github.io/gbs-app/",
+              "idempotency_key": str(uuid.uuid5(uuid.NAMESPACE_URL, "gbs-reflect-" + newest)),
+          }, {"Authorization": "Key " + os.environ["KEY"].strip()})
+          print(count, "new post(s):", reply)
+          if not reply.get("id"):
+              sys.exit("The notice was not sent. See the message above.")
+          save(newest)
+          EOF
+      - name: Remember what was already announced
+        run: |
+          if [ -n "$(git status --porcelain reflect-last.txt)" ]; then
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add reflect-last.txt
+            git commit -m "Reflect notice sent"
+            git pull --rebase
+            git push
+          fi
