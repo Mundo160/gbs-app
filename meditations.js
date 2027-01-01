@@ -21,7 +21,7 @@ const T = {
     reported: "Reported", thanks: "Thank you. The moderator will check it.", sure: "Delete this? It cannot be undone.", mod: "Moderator sign in",
     out: "Sign out moderator", notMod: "That account is not the moderator.", need: "Write your message first.",
     fail: "That did not work. Check your internet and try again.", care: "Anyone who has the app can read this. Please do not share private matters.",
-    visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other",
+    visitors: "App visitors", today: "Today", week: "Last 7 days", all: "All visits", once: "Each phone is counted once a day. No names are saved. The city is a guess from the internet connection.", list: "See devices (last 7 days)", other: "Computer or other", byDate: "Choose dates", from: "From", to: "To", show: "Show", date: "Date", total: "Total", phones: "Different phones", visitsN: "Visits", noVisits: "No visits on these dates.",
     used: "Most used tabs (last 7 days)", tabs: ["Today", "Plan", "Lessons", "Quiz", "Reflect", "About"], usedNote: "Number of times a phone opened the tab, counted once a day." },
   sw: { title: "Tushirikishe tafakari yako", name: "Jina lako (si lazima)", anon: "Mwana GBS", nameTip: "Si lazima kuandika jina. Usiandike jina kamili wala namba ya simu.", ph: "Mungu amekuonyesha nini katika somo la leo?", post: "Tuma", wa: "Tuma pia kwa WhatsApp",
     code: "Weka namba ya siri ya kikundi cha GBS ili kusoma na kuandika", join: "Jiunge", badCode: "Namba hiyo si sahihi.", loading: "Inapakia...",
@@ -34,7 +34,7 @@ const T = {
     reported: "Imeripotiwa", thanks: "Asante. Msimamizi ataikagua.", sure: "Ufute hii? Ukiifuta hutaweza kuirudisha.", mod: "Ingia kama msimamizi",
     out: "Ondoka usimamizi", notMod: "Akaunti hiyo si ya msimamizi.", need: "Andika ujumbe wako kwanza.",
     fail: "Imeshindikana. Angalia mtandao kisha ujaribu tena.", care: "Kila mwenye programu hii anaweza kusoma. Tafadhali usiandike mambo ya siri.",
-    visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine",
+    visitors: "Waliotembelea programu", today: "Leo", week: "Siku 7 zilizopita", all: "Jumla", once: "Kila simu inahesabiwa mara moja kwa siku. Majina hayahifadhiwi. Mji ni makadirio kutokana na mtandao.", list: "Ona vifaa (siku 7)", other: "Kompyuta au kingine", byDate: "Chagua tarehe", from: "Kuanzia", to: "Hadi", show: "Onyesha", date: "Tarehe", total: "Jumla", phones: "Simu tofauti", visitsN: "Matembezi", noVisits: "Hakuna waliotembelea tarehe hizi.",
     used: "Kurasa zinazotumika zaidi (siku 7)", tabs: ["Leo", "Ratiba", "Masomo", "Maswali", "Tafakari", "Kuhusu"], usedNote: "Mara ambazo simu zilifungua ukurasa, mara moja kwa siku." }
 };
 
@@ -320,6 +320,37 @@ async function countVisits() {
   return { all, recent, tabs, days: days.map((d, i) => ({ date: d.getDate() + "/" + (d.getMonth() + 1), n: each[i] })) };
 }
 
+// visits between two dates chosen by the moderator
+let range = null;
+async function loadRange(from, to) {
+  if (from > to) [from, to] = [to, from];
+  const q = F.query(F.collection(db, "visits"), F.where("day", ">=", from), F.where("day", "<=", to), F.orderBy("day", "desc"), F.limit(3000));
+  // the record id is day_phone, so the part after the day tells phones apart without naming them
+  range = { from, to, rows: (await F.getDocs(q)).docs.map(d => ({ ...d.data(), phone: d.id.slice(11) })) };
+}
+
+const shortDay = d => d.slice(8) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4);
+const visitLine = (v, t) => `<p style="margin:6px 0">${esc(shortDay(v.day))} · ${v.device === "Android" || v.device === "iPhone" ? v.device : t.other}${v.city ? " · " + esc(v.city) : ""}</p>`;
+
+function rangeBox(t) {
+  const today = dayOf(new Date()), input = 'type="date" style="font:inherit;padding:6px;border:1px solid #ccd;border-radius:8px;margin:0 8px 8px 4px"';
+  let html = `<p style="margin:14px 0 6px"><b>${t.byDate}</b></p><label>${t.from}<input id="vfrom" ${input} value="${esc(range ? range.from : today)}"></label><label>${t.to}<input id="vto" ${input} value="${esc(range ? range.to : today)}"></label><button class="opt" data-m="range">${t.show}</button>`;
+  if (!range) return html;
+  if (!range.rows.length) return html + `<p>${t.noVisits}</p>`;
+  const days = {};
+  range.rows.forEach(v => {
+    const d = days[v.day] ||= [0, 0, 0, 0];
+    d[0]++;
+    d[v.device === "Android" ? 1 : v.device === "iPhone" ? 2 : 3]++;
+  });
+  const row = (cells, bold) => `<tr style="${bold ? "font-weight:700;" : ""}border-bottom:1px solid #eee">${cells.map((c, i) => `<td style="padding:4px;text-align:${i ? "right" : "left"}">${c}</td>`).join("")}</tr>`;
+  const sum = [0, 1, 2, 3].map(i => Object.values(days).reduce((a, d) => a + d[i], 0));
+  html += `<p>${t.visitsN}: <b>${range.rows.length}</b> · ${t.phones}: <b>${new Set(range.rows.map(v => v.phone)).size}</b></p>
+  <table style="width:100%;border-collapse:collapse;font-size:13px">${row([t.date, t.total, "Android", "iPhone", t.other], true)}${Object.keys(days).sort().reverse().map(d => row([esc(shortDay(d)), ...days[d]])).join("")}${row([t.total, ...sum], true)}</table>
+  <details style="margin-top:8px"><summary style="cursor:pointer;color:#a50f15;font-weight:600">${t.byDate}: ${range.rows.length}</summary>${range.rows.map(v => visitLine(v, t)).join("")}</details>`;
+  return html;
+}
+
 function visitorCard(s, t) {
   const top = Math.max(1, ...s.days.map(d => d.n));
   const box = (label, n) => `<div style="flex:1;background:#f4f4f6;border-radius:8px;padding:8px"><small>${label}</small><div style="font-size:24px;font-weight:700">${n}</div></div>`;
@@ -327,6 +358,7 @@ function visitorCard(s, t) {
   <div style="display:flex;gap:6px;align-items:flex-end;margin-top:12px;text-align:center;font-size:11px">${s.days.map(d => `<div style="flex:1">${d.n}<div style="height:${Math.round(d.n / top * 60)}px;background:#a50f15"></div>${d.date}</div>`).join("")}</div>
   ${s.tabs ? `<p style="margin:12px 0 4px"><b>${t.used}</b></p>` + s.tabs.map((n, i) => [t.tabs[i], n]).sort((a, b) => b[1] - a[1]).map(([name, n]) => `<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:80px">${name}</span><div style="flex:1"><div style="height:12px;width:${Math.round(n / Math.max(1, ...s.tabs) * 100)}%;background:#a50f15"></div></div><span>${n}</span></div>`).join("") + `<p><small>${t.usedNote}</small></p>` : ""}
   <details style="margin-top:12px"><summary style="cursor:pointer;color:#a50f15;font-weight:600">${t.list}</summary>${s.recent.map(v => `<p style="margin:6px 0">${esc(v.day.slice(8) + "/" + v.day.slice(5, 7) + "/" + v.day.slice(0, 4))} · ${v.device === "Android" || v.device === "iPhone" ? v.device : t.other}${v.city ? " · " + esc(v.city) : ""}</p>`).join("")}</details>
+  ${rangeBox(t)}
   <p><small>${t.once}</small></p></div>`;
 }
 
@@ -389,6 +421,10 @@ document.addEventListener("click", async e => {
   if (!m || !e.target.closest("#med")) return;
   if (m === "react") return react(e.target);
   if (m === "share") return share(k);
+  if (m === "range") {
+    const from = document.getElementById("vfrom").value, to = document.getElementById("vto").value;
+    return from && to ? run(() => loadRange(from, to)) : undefined;
+  }
   if (m === "codecopy") return navigator.clipboard.writeText(k).then(() => { e.target.textContent = "\u2713" }, () => alert(k));
   if (m === "comment") return sendComment(e.target, k);
   const uid = () => auth.currentUser.uid;
