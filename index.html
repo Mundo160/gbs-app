@@ -371,13 +371,30 @@ sw:["Faragha yako",[
 // "About this book": tap to open
 function aboutBook(code,s,w){const i=(window.BOOKINFO||{})[code];if(!i)return "";
  return `<details class="card about"><summary>\ud83d\udcd6 ${w("About this book","Kuhusu kitabu hiki")}</summary><h4>${w("What is it about?","Kinahusu nini?")}</h4><p>${i.a[s]}</p><h4>${w("Important chapters","Sura muhimu")}</h4><ul>${i.k.map(k=>`<li><b>${w("Chapter","Sura ya")} ${k[0]}:</b> ${k[1+s]}</li>`).join("")}</ul><h4>${w("Key spiritual lessons","Mafunzo makuu ya kiroho")}</h4><ol>${i.l.map(x=>`<li>${x[s]}</li>`).join("")}</ol></details>`}
+// opening every chapter of a day ticks it; a day read outside the app can be ticked by hand
+const chs=e=>String(e[1]).match(/\d+/g)||[];
+const isReading=e=>e&&e[1]&&e[1]!=="R";
+const readLinks=e=>WPNUM[e[2]]?chs(e).map(c=>`<a class="full opt" data-read="${e[0]}" data-ch="${c}" href="https://www.wordproject.org/bibles/${lang=="en"?"kj":"sw"}/${WPNUM[e[2]]}/${c}.htm" target="_blank" rel="noopener">${lang=="en"?"Read chapter":"Soma sura ya"} ${c} \u2197</a>`).join(""):"";
+const readCard=e=>{const w=(en,sw)=>lang=="en"?en:sw;if(!isReading(e)||e[0]>today)return"";
+  return card(w("Read now","Soma sasa"),readLinks(e)+`<label class="day"><input type="checkbox" data-c="${e[0]}" ${done[e[0]]?"checked":""}> ${done[e[0]]?w("Read","Umesoma"):w("I have read it (also outside the app)","Nimeisoma (hata nje ya app)")}</label><p class="note">${w("It ticks by itself when you open the chapter here.","Inawekewa tiki yenyewe ukifungua sura hapa.")}</p>`)};
+// unread days before today, in the book being read now
+const skipCard=(label,date)=>{const w=(en,sw)=>lang=="en"?en:sw,day=PLAN.find(e=>e[0]==today),book=day?bookOf(day):bookNow;
+  const missed=PLAN.filter(e=>e[0]<today&&e[2]==book&&isReading(e)&&!done[e[0]]);if(!missed.length)return"";
+  const n=missed.reduce((a,e)=>a+chs(e).length,0),name=BOOKS[book][lang=="en"?0:1];
+  return card(w(`You skipped ${n} chapter${n==1?"":"s"} in ${name}`,`Umeruka sura ${n} za ${name}`),`<p class="note">${w("Open a chapter to catch up, or tick it if you read it outside the app.","Fungua sura ili uisome, au weka tiki kama umeisoma nje ya app.")}</p>`+
+    missed.map(e=>`<label class="day"><input type="checkbox" data-c="${e[0]}"> ${date(e[0])}: ${label(e)}</label>${readLinks(e)}`).join(""))};
+document.addEventListener("click",x=>{const a=x.target.closest&&x.target.closest("a[data-read]");if(!a)return;
+  const e=PLAN.find(p=>p[0]==a.dataset.read);let seen={};try{seen=JSON.parse(localStorage.getItem("gbs-open"))||{}}catch(y){}
+  const list=seen[e[0]]=[...new Set([...(seen[e[0]]||[]),a.dataset.ch])];try{localStorage.setItem("gbs-open",JSON.stringify(seen))}catch(y){}
+  if(chs(e).every(c=>list.includes(c))&&!done[e[0]]){done[e[0]]=true;try{localStorage.setItem("gbs-jer",JSON.stringify(done))}catch(y){}
+    setTimeout(()=>{if(tab==0)draw()},800)}});
 function draw(){
  const t=T[lang],L=lang=="en"?1:3;
  const label=e=>e[1]=="R"?`${lang=="en"?"Recap":"Marudio"}: ${BOOKS[e[2]][lang=="en"?0:1]}`:e[1]?`${BOOKS[e[2]][lang=="en"?0:1]} ${e[1]}`:t.pray;
  const date=d=>d.slice(8)+"/"+d.slice(5,7)+"/"+d.slice(0,4);
  const entry=PLAN.find(e=>e[0]==shown);
  const views=[
-  ()=>{const d=entry&&DAY[shown];return (fromPush?card(t.pushed,pushText(entry).map(x=>`<p>${x}</p>`).join("")):"")+card(shown==today?t.read:t.readDay,`<p><b>${entry?label(entry):t.none}</b></p><p>${date(shown)}</p>`)+(d?card(t.key,`<p><b>${lang=="en"?`"${d[1]}"<br>${BOOKS[entry[2]]&&BOOKS[entry[2]][0]} ${d[0]} (KJV)`:swVerse(entry[2],d[0],BOOKS[entry[2]]&&BOOKS[entry[2]][1])}</b></p>${lang=="en"?"":wpLinks(entry[2],entry[1])}`)+card(t.msg,`<p>${d[lang=="en"?2:3]}</p>`)+prayCard(t,shown):entry&&entry[1]=="R"?card(lang=="en"?"Recap":"Marudio",`<p>${lang=="en"?"No new chapter today. Go back over the book you have just finished and write down what you learned.":"Leo hakuna sura mpya. Pitia tena kitabu ulichomaliza na uandike ulichojifunza."}</p>`):entry?card(t.pray,`<p>${t.prayText}</p>`)+prayCard(t,shown):"")+'<div id="region"></div>'+card(t.remind,`<p>${t.remText}</p><button class="opt" id="rem">${t.remBtn}</button><p id="remres"></p>`)},
+  ()=>{const d=entry&&DAY[shown];return (fromPush?card(t.pushed,pushText(entry).map(x=>`<p>${x}</p>`).join("")):"")+card(shown==today?t.read:t.readDay,`<p><b>${entry?label(entry):t.none}</b></p><p>${date(shown)}</p>`)+readCard(entry)+skipCard(label,date)+(d?card(t.key,`<p><b>${lang=="en"?`"${d[1]}"<br>${BOOKS[entry[2]]&&BOOKS[entry[2]][0]} ${d[0]} (KJV)`:swVerse(entry[2],d[0],BOOKS[entry[2]]&&BOOKS[entry[2]][1])}</b></p>`)+card(t.msg,`<p>${d[lang=="en"?2:3]}</p>`)+prayCard(t,shown):entry&&entry[1]=="R"?card(lang=="en"?"Recap":"Marudio",`<p>${lang=="en"?"No new chapter today. Go back over the book you have just finished and write down what you learned.":"Leo hakuna sura mpya. Pitia tena kitabu ulichomaliza na uandike ulichojifunza."}</p>`):entry?card(t.pray,`<p>${t.prayText}</p>`)+prayCard(t,shown):"")+'<div id="region"></div>'+card(t.remind,`<p>${t.remText}</p><button class="opt" id="rem">${t.remBtn}</button><p id="remres"></p>`)},
   ()=>{const w=(en,sw)=>lang=="en"?en:sw,all=PLAN.filter(e=>bookOf(e)==bookNow),read=all.filter(e=>done[e[0]]),left=all.filter(e=>!done[e[0]]),
     row=e=>`<label class="day ${e[0]==today?"now":""}"><input type="checkbox" data-c="${e[0]}" ${done[e[0]]?"checked":""}> ${date(e[0])}: ${label(e)}</label>`;
    // ticked days move to a folded "Completed" section, where they can be unticked
