@@ -354,7 +354,7 @@ const PRIVACY={en:["Your privacy",[
 ["Your reading","the ticks in your reading plan stay on your phone only."],
 ["Reflect","your name, posts, comments and \"Amen\" can be seen by everyone who uses the app. Please do not share private matters. Moderators and coordinators can delete unsuitable posts."],
 ["Joining","the join button opens WhatsApp. The app does not save your name or number."],
-["App use","we save the date, phone type (Android or iPhone), approximate city and which parts of the app are used, so we know how the app is used. Only the main moderator sees this. Our app does not save your internet (IP) address."],
+["App use","we save the date, phone type (Android or iPhone), approximate city and which parts of the app are used, so we know how the app is used. If you choose your region, we save it too; this is optional. Only the main moderator sees this. Our app does not save your internet (IP) address."],
 ["Reminders","if you turn them on, the OneSignal service keeps an ID for your phone so it can send you messages. You can turn them off at any time in your phone settings."],
 ["Feedback","a private message you send us is read only by the GBS leader. No name is asked."],
 ["Services we use","Google Firebase, OneSignal, GeoJS and GitHub. We do not sell your information."],
@@ -363,7 +363,7 @@ sw:["Faragha yako",[
 ["Usomaji wako","alama unazoweka kwenye ratiba zinabaki kwenye simu yako tu."],
 ["Tafakari","jina, ujumbe, maoni na \"Amina\" zako zinaonekana kwa kila mtu anayetumia app. Usiandike mambo ya siri. Wasimamizi na waratibu wanaweza kufuta ujumbe usiofaa."],
 ["Kujiunga","kitufe cha kujiunga kinafungua WhatsApp. App haihifadhi jina wala namba yako."],
-["Matumizi ya app","tunahifadhi tarehe, aina ya simu (Android au iPhone), mji wa makadirio na sehemu za app zinazotumika, ili tujue app inatumikaje. Msimamizi mkuu tu ndiye anayeona. App yetu haihifadhi anwani yako ya mtandao (IP)."],
+["Matumizi ya app","tunahifadhi tarehe, aina ya simu (Android au iPhone), mji wa makadirio na sehemu za app zinazotumika, ili tujue app inatumikaje. Ukichagua mkoa wako, tunauhifadhi pia; si lazima. Msimamizi mkuu tu ndiye anayeona. App yetu haihifadhi anwani yako ya mtandao (IP)."],
 ["Vikumbusho","ukiviwasha, huduma ya OneSignal inahifadhi utambulisho wa simu yako ili ikutumie ujumbe. Unaweza kuvizima wakati wowote kwenye mipangilio ya simu."],
 ["Maoni ya faragha","ujumbe wa faragha unaotutumia unasomwa na kiongozi wa GBS tu. Jina haliulizwi."],
 ["Huduma tunazotumia","Google Firebase, OneSignal, GeoJS na GitHub. Hatuuzi taarifa zako."],
@@ -377,7 +377,7 @@ function draw(){
  const date=d=>d.slice(8)+"/"+d.slice(5,7)+"/"+d.slice(0,4);
  const entry=PLAN.find(e=>e[0]==shown);
  const views=[
-  ()=>{const d=entry&&DAY[shown];return (fromPush?card(t.pushed,pushText(entry).map(x=>`<p>${x}</p>`).join("")):"")+card(shown==today?t.read:t.readDay,`<p><b>${entry?label(entry):t.none}</b></p><p>${date(shown)}</p>`)+(d?card(t.key,`<p><b>${lang=="en"?`"${d[1]}"<br>${BOOKS[entry[2]]&&BOOKS[entry[2]][0]} ${d[0]} (KJV)`:swVerse(entry[2],d[0],BOOKS[entry[2]]&&BOOKS[entry[2]][1])}</b></p>${lang=="en"?"":wpLinks(entry[2],entry[1])}`)+card(t.msg,`<p>${d[lang=="en"?2:3]}</p>`)+prayCard(t,shown):entry&&entry[1]=="R"?card(lang=="en"?"Recap":"Marudio",`<p>${lang=="en"?"No new chapter today. Go back over the book you have just finished and write down what you learned.":"Leo hakuna sura mpya. Pitia tena kitabu ulichomaliza na uandike ulichojifunza."}</p>`):entry?card(t.pray,`<p>${t.prayText}</p>`)+prayCard(t,shown):"")+card(t.remind,`<p>${t.remText}</p><button class="opt" id="rem">${t.remBtn}</button><p id="remres"></p>`)},
+  ()=>{const d=entry&&DAY[shown];return (fromPush?card(t.pushed,pushText(entry).map(x=>`<p>${x}</p>`).join("")):"")+card(shown==today?t.read:t.readDay,`<p><b>${entry?label(entry):t.none}</b></p><p>${date(shown)}</p>`)+(d?card(t.key,`<p><b>${lang=="en"?`"${d[1]}"<br>${BOOKS[entry[2]]&&BOOKS[entry[2]][0]} ${d[0]} (KJV)`:swVerse(entry[2],d[0],BOOKS[entry[2]]&&BOOKS[entry[2]][1])}</b></p>${lang=="en"?"":wpLinks(entry[2],entry[1])}`)+card(t.msg,`<p>${d[lang=="en"?2:3]}</p>`)+prayCard(t,shown):entry&&entry[1]=="R"?card(lang=="en"?"Recap":"Marudio",`<p>${lang=="en"?"No new chapter today. Go back over the book you have just finished and write down what you learned.":"Leo hakuna sura mpya. Pitia tena kitabu ulichomaliza na uandike ulichojifunza."}</p>`):entry?card(t.pray,`<p>${t.prayText}</p>`)+prayCard(t,shown):"")+'<div id="region"></div>'+card(t.remind,`<p>${t.remText}</p><button class="opt" id="rem">${t.remBtn}</button><p id="remres"></p>`)},
   ()=>{const w=(en,sw)=>lang=="en"?en:sw,all=PLAN.filter(e=>bookOf(e)==bookNow),read=all.filter(e=>done[e[0]]),left=all.filter(e=>!done[e[0]]),
     row=e=>`<label class="day ${e[0]==today?"now":""}"><input type="checkbox" data-c="${e[0]}" ${done[e[0]]?"checked":""}> ${date(e[0])}: ${label(e)}</label>`;
    // ticked days move to a folded "Completed" section, where they can be unticked
@@ -403,6 +403,7 @@ function draw(){
  if(tab==2&&gsearch)searchLessons();
  if(tab==4&&window.gbsMed)gbsMed(lang);
  if(tab==5&&window.gbsJoin)gbsJoin(lang);
+ if(tab==0&&window.gbsRegion)gbsRegion(lang);
  $("nav").innerHTML=t.tabs.map((n,i)=>`<button data-t="${i}" class="${i==tab?"on":""}">${n}</button>`).join("");
 }
 document.addEventListener("click",e=>{

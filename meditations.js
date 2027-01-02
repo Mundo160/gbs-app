@@ -82,6 +82,7 @@ async function load() {
   if (document.getElementById("med")) { news = fresh.length || news; markSeen(fresh) }
   // if the counter cannot be read, the meditations still show
   stats = mod ? await countVisits().catch(e => { console.error(e); return null }) : null;
+  regions = mod ? await readRegions().catch(e => { console.error(e); return null }) : null;
   joins = mod ? await readJoins().catch(e => { console.error(e); return null }) : null;
   feedback = mod ? await readFeedback().catch(e => { console.error(e); return null }) : null;
   store.set("gbs-mod", mod ? "1" : "");
@@ -235,7 +236,7 @@ window.gbsJoin = l => {
   if (!box) return;
   const t = T[l];
   box.innerHTML = `<div class="card"><h2>${t.jTitle}</h2><p>${t.jText}</p><p><b>${t.jNote}</b></p>
-    <a href="${GROUP_LINK}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-weight:700;padding:12px;border-radius:8px;background:#c8141b;color:#fff">${t.jSend}</a><p><small>${t.jPrivate}</small></p></div>` + extraCards(t);
+    <a href="${GROUP_LINK}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-weight:700;padding:12px;border-radius:8px;background:#c8141b;color:#fff">${t.jSend}</a><p><small>${t.jPrivate}</small></p></div>` + regionAbout(l) + extraCards(t);
 };
 
 // admin only: one book's timetable as a WhatsApp message (always Swahili, like the groups)
@@ -302,6 +303,65 @@ async function loadComments(id) {
   const snap = await F.getDocs(F.query(F.collection(db, "posts", id, "comments"), F.orderBy("at", "asc"), F.limit(100)));
   open[id] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
+
+// region: chosen by the member, never guessed; one record per phone, only the moderator can read them
+const REGIONS = ["Arusha", "Dar es Salaam", "Dodoma", "Geita", "Iringa", "Kagera", "Katavi", "Kigoma", "Kilimanjaro", "Lindi", "Manyara", "Mara", "Mbeya", "Morogoro", "Mtwara", "Mwanza", "Njombe", "Pwani", "Rukwa", "Ruvuma", "Shinyanga", "Simiyu", "Singida", "Songwe", "Tabora", "Tanga", "Kaskazini Pemba", "Kusini Pemba", "Kaskazini Unguja", "Kusini Unguja", "Mjini Magharibi", "Outside Tanzania"];
+const R = {
+  en: { ask: "Which region are you in?", why: "Optional. It helps us know where GBS readers are. No name is saved with it.", pick: "Choose a region", save: "Save", skip: "Skip", mine: "Your region", change: "Change", out: "Outside Tanzania", byRegion: "Phones by region", none: "Not said (last 30 days)" },
+  sw: { ask: "Uko mkoa gani?", why: "Si lazima. Inatusaidia kujua wasomaji wa GBS wako wapi. Jina halihifadhiwi pamoja nayo.", pick: "Chagua mkoa", save: "Hifadhi", skip: "Ruka", mine: "Mkoa wako", change: "Badilisha", out: "Nje ya Tanzania", byRegion: "Simu kwa mkoa", none: "Hawajasema (siku 30)" }
+};
+const regionName = (name, t) => name === "Outside Tanzania" ? t.out : esc(name);
+let regionOpen = false, regions = null;
+const regionForm = t => {
+  const mine = store.get("gbs-region");
+  return `<h2>${t.ask}</h2><p>${t.why}</p><select id="rsel" style="width:100%;font:inherit;padding:10px;border:1px solid #ccd;border-radius:8px"><option value="">${t.pick}</option>${REGIONS.map(x => `<option value="${x}" ${x === mine ? "selected" : ""}>${regionName(x, t)}</option>`).join("")}</select>
+    <button class="opt" data-g="rsave">${t.save}</button><button class="link" data-g="rskip">${t.skip}</button><p id="rres"></p>`;
+};
+// on Today the question shows until it is answered or skipped; in About it can be changed at any time
+window.gbsRegion = l => {
+  const box = document.getElementById("region");
+  if (box) box.innerHTML = store.get("gbs-region") ? "" : `<div class="card">${regionForm(R[l])}</div>`;
+};
+const regionAbout = l => {
+  const t = R[l], mine = store.get("gbs-region");
+  return `<div class="card">${regionOpen ? regionForm(t) : `<p>${t.mine}: <b>${mine && mine !== "skip" ? regionName(mine, t) : "-"}</b> <button class="link" data-g="rchange">${t.change}</button></p>`}</div>`;
+};
+async function saveRegion(region) {
+  store.set("gbs-region", region);
+  if (["localhost", "127.0.0.1"].includes(location.hostname)) return;
+  await start();
+  if (auth.currentUser.providerData.length) return; // the moderator is not counted
+  await F.setDoc(F.doc(db, "regions", auth.currentUser.uid), { region });
+}
+document.addEventListener("click", async e => {
+  const g = e.target.dataset?.g;
+  if (g !== "rsave" && g !== "rskip" && g !== "rchange") return;
+  const l = document.documentElement.lang === "sw" ? "sw" : "en";
+  if (g === "rchange") { regionOpen = true; return window.gbsJoin(l) }
+  const value = g === "rsave" ? document.getElementById("rsel").value : store.get("gbs-region") || "skip";
+  if (!value) return;
+  try { if (g === "rsave") await saveRegion(value); else store.set("gbs-region", value) }
+  catch (x) { console.warn("region not saved", x.code || x); store.set("gbs-region", ""); document.getElementById("rres").textContent = T[l].fail; return }
+  regionOpen = false;
+  window.gbsRegion(l);
+  window.gbsJoin(l);
+});
+async function readRegions() {
+  const back = new Date(); back.setDate(back.getDate() - 29);
+  const [chosen, seen] = await Promise.all([
+    F.getDocs(F.query(F.collection(db, "regions"), F.limit(3000))),
+    F.getDocs(F.query(F.collection(db, "visits"), F.where("day", ">=", dayOf(back)), F.limit(3000)))
+  ]);
+  const count = {}, said = new Set();
+  chosen.docs.forEach(d => { said.add(d.id); const r = d.data().region; count[r] = (count[r] || 0) + 1 });
+  const silent = new Set(seen.docs.map(d => d.id.slice(11)).filter(id => !said.has(id))).size;
+  return { count, silent };
+}
+const regionCard = (s, t) => {
+  const rows = Object.entries(s.count).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const row = (name, n) => `<div style="display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:4px 0"><span>${name}</span><b>${n}</b></div>`;
+  return `<div class="card"><h2>${t.byRegion}</h2>${rows.map(([name, n]) => row(regionName(name, t), n)).join("")}${row(t.none, s.silent)}</div>`;
+};
 
 // visitors: one record per phone per day, holding only the date; only the moderator can read them
 const dayOf = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -429,6 +489,7 @@ function render() {
     if (isMod()) html += helpersCard(t);
     if (isStaff()) html += timetableCard(t);
     if (isMod() && stats) html += visitorCard(stats, t);
+    if (isMod() && regions) html += regionCard(regions, R[lang]);
     html += card(t.title, `<input id="who" ${field} maxlength="40" placeholder="${t.name}" value="${esc(store.get("gbs-name"))}">
       <textarea id="msg" ${field} rows="4" maxlength="3000" placeholder="${t.ph}">${esc(store.get("gbs-draft"))}</textarea>
       <button class="opt" data-m="post">${t.post}</button><p><small>${t.nameTip}<br>${t.care}</small></p>`);
@@ -546,6 +607,7 @@ document.addEventListener("click", async e => {
   });
 });
 
+if (document.getElementById("region")) window.gbsRegion(document.documentElement.lang === "sw" ? "sw" : "en");
 visit().catch(e => console.warn("visit not counted", e.code || e));
 notices().catch(e => console.warn("notices not checked", e.code || e));
 window.gbsJoin(document.documentElement.lang === "sw" ? "sw" : "en"); // if About is already open
